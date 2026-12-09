@@ -53,16 +53,23 @@ print(f">> GEARS split: {len(set2conditions['train'])} train, {len(set2condition
 
 # --- GEARS input: log-normalized expression with GEARS obs/var names ---
 work = tempfile.mkdtemp(dir=meta.get("temp_dir") or None)
+# anndata 0.10.7 (GEARS env) cannot read nullable string arrays: write object-dtype strings only
+def obj(values):
+    return pd.Index(np.array([str(v) for v in values], dtype=object), dtype=object)
+
+
+conditions = obj(to_gears(p) for p in pert)
 gears_adata = ad.AnnData(
     X=sp.csr_matrix(train.layers["normalized"], dtype=np.float32),
     obs=pd.DataFrame({
-        "condition": pd.Categorical([to_gears(p) for p in pert]),
-        "cell_type": pd.Categorical(["cell"] * train.n_obs),
-    }, index=train.obs_names.astype(str)),
-    var=pd.DataFrame({"gene_name": train.var["feature_name"].astype(str).to_numpy()},
-                     index=train.var_names.astype(str)),
+        "condition": pd.Categorical(conditions, categories=obj(sorted(set(conditions)))),
+        "cell_type": pd.Categorical(obj(["cell"] * train.n_obs), categories=obj(["cell"])),
+    }, index=obj(train.obs_names)),
+    var=pd.DataFrame({"gene_name": np.array(obj(train.var["feature_name"]), dtype=object)},
+                     index=obj(train.var_names)),
 )
-gears_adata.write_h5ad(os.path.join(work, "train.h5ad"))
+with ad.settings.override(allow_write_nullable_strings=False):
+    gears_adata.write_h5ad(os.path.join(work, "train.h5ad"))
 with open(os.path.join(work, "set2conditions.json"), "w") as f:
     json.dump(set2conditions, f)
 test_perts = test.obs["perturbation"].astype(str).tolist()
