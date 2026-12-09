@@ -42,3 +42,9 @@ Original: paper <https://doi.org/10.1038/s41592-025-02772-6>, code
 | C1 | Nextflow | 26.10.7 with `NXF_SYNTAX_PARSER=v1` (template default) |
 | C2 | GPU label | `scripts/run_benchmark/labels_local_gpu.config` gives `gpu`-labelled processes `--gpus all` locally (`labels_ci.config` has no `gpu` label) |
 | C3 | GEARS environment | Python 3.10 venv (uv) in `openproblems/base_python:1` with the original's pins (torch 2.3.0+cu121, torch-geometric 2.5.3, scanpy 1.10.1, anndata 0.10.7, numpy 1.26.4); original: conda env Python 3.10.14; local GPU H100 |
+
+## Known sources of divergence (not mismatches)
+- GEARS: GPU training is not bitwise deterministic despite seeds (numpy, random, torch = 1): two runs of
+  the same input gave different scores on the Norman test subset. Original: seeded the same way, also nondeterministic.
+- Splits: legacy `np.random` seeding ported exactly; the double split depends on the sorted condition names (A7).
+- Linear model: exact SVD instead of irlba (A3); random embedding variants use numpy's generator, not R's `rnorm`.
