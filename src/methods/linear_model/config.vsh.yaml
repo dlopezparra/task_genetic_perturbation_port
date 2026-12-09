@@ -30,6 +30,9 @@ info:
     linear_model_random_pert_emb:
       gene_embedding: training_data
       pert_embedding: random
+    linear_model_gears_pert_emb:
+      gene_embedding: training_data
+      pert_embedding: gears_go
 arguments:
   - name: --pca_dim
     type: integer
@@ -46,9 +49,16 @@ arguments:
     description: "Gene embedding G: PCA scores of the training pseudobulks, or standard normal random values (`lpm_randomGeneEmb`)."
   - name: --pert_embedding
     type: string
-    choices: [training_data, random]
+    choices: [training_data, random, gears_go]
     default: training_data
-    description: "Perturbation embedding: the target gene's PCA score (ctrl = 0), or a standard normal random vector per condition (`lpm_randomPertEmb`)."
+    description: |
+      Perturbation embedding: the target gene's PCA score (ctrl = 0); a standard normal random
+      vector per condition (`lpm_randomPertEmb`); or the 2-dimensional spectral embedding of
+      GEARS' GO graph (`lpm_gearsPertEmb`, ctrl = 0).
+  - name: --gears_go_embedding
+    type: string
+    default: /opt/gears_go_embedding.tsv
+    description: Path inside the image of the TSV (genes x dimensions) with the GEARS GO embedding.
   - name: --seed
     type: integer
     default: 1
@@ -60,6 +70,31 @@ resources:
 engines:
   - type: docker
     image: openproblems/base_python:1
+    setup:
+      # GEARS-GO perturbation embedding (`extract_pert_embedding_from_gears.R`): GEARS'
+      # go_essential_all.csv (Harvard Dataverse 6934319) as a weighted undirected graph,
+      # igraph::embed_adjacency_matrix(no = 2, which = "lm", scaled = TRUE) with its default
+      # cvec = strength / (n - 1) on the diagonal: X = U_2 |lambda_2|^(1/2). Computed at build time.
+      - type: docker
+        run:
+          - mkdir -p /tmp/go && cd /tmp/go &&
+            curl -sSfL -o go.tar.gz https://dataverse.harvard.edu/api/access/datafile/6934319 &&
+            tar xzf go.tar.gz &&
+            python -c "import numpy as np, pandas as pd, scipy.sparse as sp, scipy.sparse.linalg as sla;
+            d = pd.read_csv('go_essential_all/go_essential_all.csv');
+            genes = pd.unique(pd.concat([d.source, d.target]));
+            ix = pd.Index(genes);
+            n = len(genes);
+            A = sp.csr_matrix((d.importance.to_numpy(), (ix.get_indexer(d.source), ix.get_indexer(d.target))), shape=(n, n));
+            A = A.maximum(A.T);
+            strength = np.asarray(A.sum(axis=1)).ravel() + A.diagonal();
+            A = A + sp.diags(strength / (n - 1));
+            vals, vecs = sla.eigsh(A, k=2, which='LM');
+            order = np.argsort(-np.abs(vals));
+            X = vecs[:, order] * np.sqrt(np.abs(vals[order]));
+            pd.DataFrame(X, index=genes, columns=['dim1', 'dim2']).to_csv('/opt/gears_go_embedding.tsv', sep=chr(9));
+            print('GEARS GO embedding', X.shape, vals[order])" &&
+            cd / && rm -rf /tmp/go
 runners:
   - type: executable
   - type: nextflow

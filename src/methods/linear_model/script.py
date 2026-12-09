@@ -13,6 +13,7 @@ par = {
     "gene_embedding": "training_data",
     "pert_embedding": "training_data",
     "seed": 1,
+    "gears_go_embedding": "/opt/gears_go_embedding.tsv",
 }
 meta = {"name": "linear_model", "resources_dir": "src/helper_functions"}
 ## VIASH END
@@ -58,12 +59,21 @@ if par["pert_embedding"] == "training_data":
     # the target gene's PCA score; ctrl = 0
     pert_emb = {g: pca_scores[i] for i, g in enumerate(genes)}
     pert_emb["ctrl"] = np.zeros(K)
+elif par["pert_embedding"] == "gears_go":
+    # spectral embedding of GEARS' GO graph, computed at image build time (see config.vsh.yaml)
+    import pandas as pd
+    go = pd.read_csv(par["gears_go_embedding"], sep="\t", index_col=0)
+    pert_emb = {str(g): row.to_numpy(dtype=np.float64) for g, row in go.iterrows()}
+    pert_emb["ctrl"] = np.zeros(go.shape[1])
 elif par["pert_embedding"] == "random":
     # one random vector per condition (ctrl included), as rnorm(ncol(psce) * pca_dim)
     all_conds = sorted(set(names) | set(test_perts))
     pert_emb = dict(zip(all_conds, rng.normal(size=(len(all_conds), K))))
 else:
     raise ValueError(f"unknown pert_embedding {par['pert_embedding']}")
+
+
+L = len(next(iter(pert_emb.values())))
 
 
 def embed(p):
@@ -76,24 +86,24 @@ def embed(p):
         parts = [pert_emb.get(g) for g in p.split("+")]
         if all(x is None for x in parts):
             return None
-        return np.sum([x if x is not None else np.zeros(K) for x in parts], axis=0)
+        return np.sum([x if x is not None else np.zeros(L) for x in parts], axis=0)
     return None
 
 
 # training conditions with an embedding (original: match of condition names to the embedding)
 fit_cols = [i for i, p in enumerate(names) if p in pert_emb]
 print(f">> Gene embedding: {par['gene_embedding']}, perturbation embedding: {par['pert_embedding']}", flush=True)
-print(f">> Fitting on {len(fit_cols)} of {len(names)} training conditions, K = {K}, lambda = {lam}", flush=True)
+print(f">> Fitting on {len(fit_cols)} of {len(names)} training conditions, K = {K}, L = {L}, lambda = {lam}", flush=True)
 Y = change[:, fit_cols]
-B = np.column_stack([pert_emb[names[i]] for i in fit_cols])  # K x n_train
+B = np.column_stack([pert_emb[names[i]] for i in fit_cols])  # L x n_train
 center = Y.mean(axis=1)
 Y = Y - center[:, None]
-W = np.linalg.solve(G.T @ G + lam * np.eye(K), G.T @ Y @ B.T) @ np.linalg.inv(B @ B.T + lam * np.eye(K))
+W = np.linalg.solve(G.T @ G + lam * np.eye(K), G.T @ Y @ B.T) @ np.linalg.inv(B @ B.T + lam * np.eye(L))
 W[np.isnan(W)] = 0
 
 embs = [embed(p) for p in test_perts]
 n_missing = sum(e is None for e in embs)
 print(f">> {n_missing} held-out perturbations without an embedding (zero embedding)", flush=True)
-P = np.column_stack([e if e is not None else np.zeros(K) for e in embs])  # K x n_test
+P = np.column_stack([e if e is not None else np.zeros(L) for e in embs])  # L x n_test
 pred = (G @ W @ P + center[:, None] + baseline[:, None]).T
 write_prediction(pred, test, meta["name"], par["output"])
