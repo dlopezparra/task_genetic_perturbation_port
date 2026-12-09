@@ -1,0 +1,67 @@
+type: file
+example: "resources_test/common/norman2019_subset/dataset.anndata.zarr"
+label: "Common Dataset"
+summary: Single-cell Perturb-seq data with one row per cell and the perturbation of each cell.
+info:
+  format:
+    type: anndata_zarr
+    layers:
+      - type: integer
+        name: counts
+        description: Raw counts (if available in the source).
+        required: false
+      - type: double
+        name: normalized
+        description: Log-normalized expression (log1p of size-factor normalized counts), as provided by the source.
+        required: true
+    obs:
+      - type: string
+        name: perturbation
+        description: |
+          The perturbation of the cell: `ctrl` for control cells, the target gene for a single
+          perturbation (e.g. `CEBPA`), the alphabetically sorted target genes joined by `+` for
+          a double perturbation (e.g. `CEBPA+KLF1`).
+        required: true
+      - type: boolean
+        name: is_control
+        description: Whether the cell is an unperturbed control cell.
+        required: true
+    var:
+      - type: string
+        name: feature_name
+        description: Gene symbol (the names used in `obs.perturbation`).
+        required: true
+    uns:
+      - type: string
+        name: dataset_id
+        description: "A unique identifier for the dataset"
+        required: true
+      - name: dataset_name
+        type: string
+        description: Nicely formatted name.
+        required: true
+      - type: string
+        name: dataset_url
+        description: Link to the original source of the dataset.
+        required: false
+      - name: dataset_reference
+        type: string
+        description: Bibtex reference of the paper in which the dataset was published.
+        required: false
+        multiple: true
+      - name: dataset_summary
+        type: string
+        description: Short description of the dataset.
+        required: true
+      - name: dataset_description
+        type: string
+        description: Long description of the dataset.
+        required: true
+      - name: dataset_organism
+        type: string
+        description: The organism of the sample in the dataset.
+        required: false
+      - type: string
+        name: normalization_id
+        description: "Which normalization was used"
+        required: true

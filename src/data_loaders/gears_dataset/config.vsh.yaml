@@ -1,0 +1,68 @@
+__merge__: ../../api/comp_data_loader.yaml
+name: gears_dataset
+label: GEARS dataset
+summary: Download a Perturb-seq dataset as preprocessed by GEARS from Harvard Dataverse.
+description: |
+  Downloads the `perturb_processed.h5ad` of a GEARS dataset (Roohani et al. 2023) from Harvard
+  Dataverse, the source used by Ahlmann-Eltze et al. (2025) for the single perturbation
+  datasets. `.X` (log-normalized expression on the GEARS gene set) becomes
+  `layers["normalized"]`; `layers["counts"]` is kept if present. Perturbation names are
+  converted from GEARS (`A+ctrl`, `ctrl+A`, `A+B`) to `A` / sorted `A+B` / `ctrl`.
+
+  Optionally subsamples cells per perturbation and genes, to create small test data.
+arguments:
+  - name: "--dataset"
+    type: string
+    required: true
+    choices: [norman, adamson, replogle_k562_essential, replogle_rpe1_essential]
+    description: GEARS dataset name.
+  - name: "--dataset_id"
+    type: string
+    required: true
+  - name: "--dataset_name"
+    type: string
+    required: true
+  - name: "--dataset_url"
+    type: string
+    required: false
+  - name: "--dataset_reference"
+    type: string
+    required: false
+  - name: "--dataset_summary"
+    type: string
+    required: true
+  - name: "--dataset_description"
+    type: string
+    required: true
+  - name: "--dataset_organism"
+    type: string
+    default: homo_sapiens
+  - name: "--max_cells_per_perturbation"
+    type: integer
+    required: false
+    description: Keep at most this many cells per non-control perturbation (for test data).
+  - name: "--max_control_cells"
+    type: integer
+    required: false
+    description: Keep at most this many control cells (for test data).
+  - name: "--n_genes"
+    type: integer
+    required: false
+    description: |
+      Keep the n genes with the highest mean expression in control cells, plus all target
+      genes of perturbations that are measured (for test data).
+  - name: "--seed"
+    type: integer
+    default: 1
+    description: Seed for the subsampling.
+resources:
+  - type: python_script
+    path: script.py
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [midtime, midmem, lowcpu]

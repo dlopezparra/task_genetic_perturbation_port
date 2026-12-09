@@ -1,0 +1,79 @@
+__merge__: ../../api/comp_method.yaml
+name: gears
+label: GEARS
+summary: "Graph-enhanced gene activation and repression simulator: a GNN over a Gene Ontology graph that predicts perturbation outcomes."
+description: |
+  GEARS (Roohani et al. 2024) combines a gene co-expression graph and a Gene Ontology graph of
+  perturbations in a graph neural network that predicts the expression after single or
+  combinatorial perturbations. Run as in Ahlmann-Eltze et al. (2025) (`run_gears.py`): GEARS 0.1.2,
+  hidden size 64, batch size 32, 20 epochs, best epoch chosen on a validation set.
+
+  Port: GEARS gets only the training perturbations; its validation set is a random 10 % of them
+  (doubles if the training data has doubles, else singles), not held-out perturbations as in the
+  original. Held-out perturbations with a gene outside GEARS' GO graph cannot be predicted by
+  GEARS; their prediction is the control mean (no change).
+references:
+  doi:
+    - 10.1038/s41587-023-01905-6
+links:
+  repository: https://github.com/snap-stanford/GEARS
+  documentation: https://gears.readthedocs.io
+info:
+  preferred_normalization: log_cp10k
+arguments:
+  - name: --epochs
+    type: integer
+    default: 20
+  - name: --hidden_size
+    type: integer
+    default: 64
+  - name: --batch_size
+    type: integer
+    default: 32
+  - name: --val_fraction
+    type: double
+    default: 0.1
+    description: Fraction of the training perturbations used as GEARS' validation set.
+  - name: --seed
+    type: integer
+    default: 1
+  - name: --device
+    type: string
+    default: cuda
+    choices: [cuda, cpu]
+resources:
+  - type: python_script
+    path: script.py
+  - path: gears_runner.py
+  - path: /src/helper_functions/perturbation_helpers.py
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      # GEARS 0.1.2 with the versions of the original environment (gears_env2.yml: Python 3.10,
+      # torch 2.3.0 + CUDA 12.1, torch-geometric 2.5.3, anndata 0.10.7) in its own venv; the
+      # wrapper (Python 3.12, anndata 0.13) does the zarr I/O. torch 2.3.0 has sm_90 (H100) kernels.
+      - type: docker
+        run:
+          - pip install --no-cache-dir uv &&
+            uv venv --python 3.10 /opt/gears &&
+            uv pip install --python /opt/gears/bin/python --no-cache
+              --index-url https://download.pytorch.org/whl/cu121 --extra-index-url https://pypi.org/simple
+              --index-strategy unsafe-best-match
+              "torch==2.3.0" "torch-geometric==2.5.3" "cell-gears==0.1.2" "scanpy==1.10.1"
+              "anndata==0.10.7" "numpy==1.26.4" "pandas==2.2.2" "scipy==1.13.1" "scikit-learn==1.5.0"
+              "networkx==3.3" "dcor==0.6" "h5py==3.11.0" "numba==0.59.1" "tqdm==4.66.4" "matplotlib==3.9.0"
+      # GEARS' GO resources (Harvard Dataverse), fetched at build time so runs need no network
+      - type: docker
+        run:
+          - mkdir -p /opt/gears_data && cd /opt/gears_data &&
+            curl -sSfL -o gene2go_all.pkl https://dataverse.harvard.edu/api/access/datafile/6153417 &&
+            curl -sSfL -o essential_all_data_pert_genes.pkl https://dataverse.harvard.edu/api/access/datafile/6934320 &&
+            curl -sSfL -o go_essential_all.tar.gz https://dataverse.harvard.edu/api/access/datafile/6934319 &&
+            tar xzf go_essential_all.tar.gz && rm go_essential_all.tar.gz && ls -la /opt/gears_data
+runners:
+  - type: executable
+    docker_run_args: ["--gpus all"]
+  - type: nextflow
+    directives:
+      label: [midtime, midmem, midcpu, gpu]

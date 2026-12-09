@@ -1,0 +1,68 @@
+type: file
+example: "resources_test/task_genetic_perturbation_prediction/norman2019_subset/solution.anndata.zarr"
+label: "Solution"
+summary: "The observed mean expression of each held-out perturbation, and of the control cells."
+info:
+  format:
+    type: anndata_zarr
+    layers:
+      - type: double
+        name: mean_expression
+        description: Mean of the log-normalized expression over the cells of the perturbation (pseudobulk).
+        required: true
+    obs:
+      - type: string
+        name: perturbation
+        description: "The held-out perturbation. Equal to the obs names; same order as the test file."
+        required: true
+      - type: string
+        name: split
+        description: "The split of the original benchmark the perturbation belongs to (`test` or `val`). Both are evaluated."
+        required: true
+      - type: integer
+        name: n_cells
+        description: Number of cells of the perturbation.
+        required: true
+    var:
+      - type: string
+        name: feature_name
+        description: Gene symbol.
+        required: true
+      - type: double
+        name: control_mean
+        description: Mean log-normalized expression over all control cells (the baseline of the metrics).
+        required: true
+    uns:
+      - type: string
+        name: dataset_id
+        description: "A unique identifier for the dataset"
+        required: true
+      - name: dataset_name
+        type: string
+        description: Nicely formatted name.
+        required: true
+      - type: string
+        name: dataset_url
+        description: Link to the original source of the dataset.
+        required: false
+      - name: dataset_reference
+        type: string
+        description: Bibtex reference of the paper in which the dataset was published.
+        required: false
+        multiple: true
+      - name: dataset_summary
+        type: string
+        description: Short description of the dataset.
+        required: true
+      - name: dataset_description
+        type: string
+        description: Long description of the dataset.
+        required: true
+      - name: dataset_organism
+        type: string
+        description: The organism of the sample in the dataset.
+        required: false
+      - type: string
+        name: normalization_id
+        description: "Which normalization was used"
+        required: true

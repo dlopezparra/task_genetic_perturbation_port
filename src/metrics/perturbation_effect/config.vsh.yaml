@@ -1,0 +1,54 @@
+__merge__: ../../api/comp_metric.yaml
+name: perturbation_effect
+label: Perturbation effect
+summary: "L2 distance and Pearson delta between predicted and observed mean expression on the 1000 genes most expressed in control cells."
+description: |
+  The metrics of Ahlmann-Eltze et al. (2025) (notebooks `double_perturbation_analysis.Rmd`,
+  `single_perturbation_analysis.Rmd`). The genes are restricted to the `n_top_genes` (1000)
+  genes with the highest mean expression in control cells (ties: first). For each held-out
+  perturbation (test and val split), with prediction p, observation o and control mean b:
+  L2 = sqrt(sum((p - o)^2)) and Pearson delta = cor(p - b, o - b). Each metric is the mean over
+  the held-out perturbations. Port convention: if the predicted change of a perturbation is
+  constant (e.g. the no change baseline), its Pearson delta is undefined and is scored 0
+  (the paper reports it as missing).
+info:
+  metrics:
+    - name: l2
+      label: L2 distance
+      summary: "Euclidean distance between predicted and observed mean expression, averaged over held-out perturbations."
+      description: |
+        sqrt(sum over the top 1000 control-expressed genes of (prediction - observation)^2), per
+        held-out perturbation, averaged over the perturbations.
+      references:
+        doi: 10.1038/s41592-025-02772-6
+      min: 0
+      max: "+.inf"
+      maximize: false
+    - name: pearson_delta
+      label: Pearson delta
+      summary: "Pearson correlation of predicted and observed change relative to the control mean, averaged over held-out perturbations."
+      description: |
+        cor(prediction - control mean, observation - control mean) over the top 1000
+        control-expressed genes, per held-out perturbation, averaged over the perturbations.
+        A constant predicted change (undefined correlation) is scored 0.
+      references:
+        doi: 10.1038/s41592-025-02772-6
+      min: -1
+      max: 1
+      maximize: true
+arguments:
+  - name: --n_top_genes
+    type: integer
+    default: 1000
+    description: Number of genes with the highest control mean expression to evaluate on.
+resources:
+  - type: python_script
+    path: script.py
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

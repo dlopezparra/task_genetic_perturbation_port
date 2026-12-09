@@ -1,0 +1,14 @@
+namespace: "data_loaders"
+info:
+  type: dataset_loader
+  type_info:
+    label: Dataset loader
+    summary: Downloads a Perturb-seq dataset and writes it as a common dataset.
+    description: |
+      A component that downloads a preprocessed Perturb-seq dataset and converts it into the
+      common dataset format of this task.
+arguments:
+  - name: "--output"
+    __merge__: file_common_dataset.yaml
+    direction: output
+    required: true

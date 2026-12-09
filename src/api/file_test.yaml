@@ -1,0 +1,26 @@
+type: file
+example: "resources_test/task_genetic_perturbation_prediction/norman2019_subset/test.anndata.zarr"
+label: "Test perturbations"
+summary: "The held-out perturbations to predict: one row per perturbation, no expression values."
+info:
+  format:
+    type: anndata_zarr
+    obs:
+      - type: string
+        name: perturbation
+        description: "The held-out perturbation (target gene, or sorted target genes joined by `+`). Equal to the obs names."
+        required: true
+    var:
+      - type: string
+        name: feature_name
+        description: Gene symbol. Same genes and order as the training data.
+        required: true
+    uns:
+      - type: string
+        name: dataset_id
+        description: "A unique identifier for the dataset"
+        required: true
+      - type: string
+        name: normalization_id
+        description: "Which normalization was used"
+        required: true

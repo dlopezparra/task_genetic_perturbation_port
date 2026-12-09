@@ -1,0 +1,29 @@
+__merge__: ../../api/comp_method.yaml
+name: mean_baseline
+label: "Mean"
+summary: "Baseline of the paper: every perturbation is predicted as the mean of the training perturbation pseudobulks."
+description: |
+  The *mean* baseline of Ahlmann-Eltze et al. (2025) (`run_mean_prediction.R`): the prediction for
+  every held-out perturbation is the average over the training conditions (including control)
+  of their mean expression.
+references:
+  doi:
+    - 10.1038/s41592-025-02772-6
+links:
+  repository: https://github.com/const-ae/linear_perturbation_prediction-Paper
+  documentation: https://github.com/const-ae/linear_perturbation_prediction-Paper/tree/main/benchmark
+info:
+  preferred_normalization: log_cp10k
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/helper_functions/perturbation_helpers.py
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

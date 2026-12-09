@@ -1,0 +1,22 @@
+__merge__: ../../api/comp_control_method.yaml
+name: ground_truth
+label: "Ground truth"
+summary: "A positive control: the observed mean expression of each held-out perturbation is returned as the prediction."
+description: |
+  Positive control. Returns the observed mean log-normalized expression of each held-out
+  perturbation (the solution), i.e. the `ground_truth` of the original benchmark. Every
+  metric reaches its optimum (L2 = 0, Pearson delta = 1).
+info:
+  preferred_normalization: log_cp10k
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/helper_functions/perturbation_helpers.py
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

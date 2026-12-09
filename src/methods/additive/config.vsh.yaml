@@ -1,0 +1,31 @@
+__merge__: ../../api/comp_method.yaml
+name: additive
+label: "Additive"
+summary: "Baseline of the paper: the predicted change of a double perturbation is the sum of the observed changes of its single perturbations."
+description: |
+  The *additive* baseline of Ahlmann-Eltze et al. (2025) (`run_additive_model.py`): the prediction
+  is the control mean plus, for each target gene, the observed mean change (pseudobulk minus
+  control mean) of its single perturbation in the training data. Target genes without a
+  single perturbation in the training data contribute no change (so for unseen single
+  perturbations the prediction equals the control mean).
+references:
+  doi:
+    - 10.1038/s41592-025-02772-6
+links:
+  repository: https://github.com/const-ae/linear_perturbation_prediction-Paper
+  documentation: https://github.com/const-ae/linear_perturbation_prediction-Paper/tree/main/benchmark
+info:
+  preferred_normalization: log_cp10k
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/helper_functions/perturbation_helpers.py
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

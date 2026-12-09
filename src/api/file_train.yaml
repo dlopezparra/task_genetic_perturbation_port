@@ -1,0 +1,39 @@
+type: file
+example: "resources_test/task_genetic_perturbation_prediction/norman2019_subset/train.anndata.zarr"
+label: "Training data"
+summary: "Single cells of the training perturbations and all control cells."
+info:
+  format:
+    type: anndata_zarr
+    layers:
+      - type: integer
+        name: counts
+        description: Raw counts (if available in the source).
+        required: false
+      - type: double
+        name: normalized
+        description: Log-normalized expression.
+        required: true
+    obs:
+      - type: string
+        name: perturbation
+        description: "`ctrl`, a target gene, or sorted target genes joined by `+`."
+        required: true
+      - type: boolean
+        name: is_control
+        description: Whether the cell is an unperturbed control cell.
+        required: true
+    var:
+      - type: string
+        name: feature_name
+        description: Gene symbol.
+        required: true
+    uns:
+      - type: string
+        name: dataset_id
+        description: "A unique identifier for the dataset"
+        required: true
+      - type: string
+        name: normalization_id
+        description: "Which normalization was used"
+        required: true

@@ -1,0 +1,67 @@
+__merge__: ../../api/comp_method.yaml
+name: linear_model
+label: "Linear model"
+summary: "The paper's linear baseline: gene and perturbation PCA embeddings of the training data, combined by a ridge-regularized bilinear model."
+description: |
+  The linear model of Ahlmann-Eltze et al. (2025) (`run_linear_pretrained_model.R`, the
+  `lpm_selftrained` setting: gene and perturbation embedding from the training data). The
+  training pseudobulks (genes x conditions) are reduced by PCA to K dimensions; the PCA scores
+  of the genes are the gene embedding G, and the score of a target gene is the embedding of its
+  perturbation (control = 0). The changes Y (pseudobulk minus control mean) of the training
+  perturbations, centered per gene, are fitted as Y ~ G W P with ridge penalties on both sides:
+  W = (G'G + lambda I)^-1 G' Y P' (P P' + lambda I)^-1. The prediction is G W p + center +
+  control mean. Port extension: the embedding of a double perturbation is the sum of the
+  embeddings of its genes; a target gene that is not measured has a zero embedding.
+references:
+  doi:
+    - 10.1038/s41592-025-02772-6
+links:
+  repository: https://github.com/const-ae/linear_perturbation_prediction-Paper
+  documentation: https://github.com/const-ae/linear_perturbation_prediction-Paper/tree/main/benchmark
+info:
+  preferred_normalization: log_cp10k
+  variants:
+    linear_model_training:
+      gene_embedding: training_data
+      pert_embedding: training_data
+    linear_model_random_gene_emb:
+      gene_embedding: random
+      pert_embedding: training_data
+    linear_model_random_pert_emb:
+      gene_embedding: training_data
+      pert_embedding: random
+arguments:
+  - name: --pca_dim
+    type: integer
+    default: 10
+    description: Number of PCA dimensions K.
+  - name: --ridge_penalty
+    type: double
+    default: 0.1
+    description: Ridge penalty lambda (both sides).
+  - name: --gene_embedding
+    type: string
+    choices: [training_data, random]
+    default: training_data
+    description: "Gene embedding G: PCA scores of the training pseudobulks, or standard normal random values (`lpm_randomGeneEmb`)."
+  - name: --pert_embedding
+    type: string
+    choices: [training_data, random]
+    default: training_data
+    description: "Perturbation embedding: the target gene's PCA score (ctrl = 0), or a standard normal random vector per condition (`lpm_randomPertEmb`)."
+  - name: --seed
+    type: integer
+    default: 1
+    description: Seed of the random embeddings.
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/helper_functions/perturbation_helpers.py
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

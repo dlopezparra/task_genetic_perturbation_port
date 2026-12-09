@@ -1,0 +1,31 @@
+__merge__: ../../api/comp_data_processor.yaml
+name: process_dataset
+arguments:
+  - name: "--split"
+    type: string
+    choices: [auto, double, simulation]
+    default: auto
+    description: |
+      How to split the perturbations into train / test / val (as in Ahlmann-Eltze et al. 2025,
+      `prepare_perturbation_data.py`):
+      * `double`: all single perturbations train; a random half of the double perturbations
+        train, a random half of the rest test, the remainder val (their Norman setting).
+      * `simulation`: the GEARS 0.1.2 `simulation` split (train_gene_set_size = 0.75,
+        combo_seen2_train_frac = 0.75; val split off train with 0.9 / 0.9), used for the
+        single perturbation datasets.
+      * `auto`: `double` if the dataset has double perturbations, otherwise `simulation`.
+  - name: "--seed"
+    type: integer
+    default: 1
+    description: Seed of the split (the original used seeds 1-5 for double, 1-2 for single).
+resources:
+  - type: python_script
+    path: script.py
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [midtime, highmem, lowcpu]
