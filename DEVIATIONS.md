@@ -35,6 +35,7 @@ Original: paper <https://doi.org/10.1038/s41592-025-02772-6>, code
 | A23 | CPA scope | Only run on double perturbation data (Norman) | Runs on every dataset; on single data the held-out perturbations' embeddings are never trained | OP runs all methods on all datasets | Extra results; exclude CPA on single datasets when comparing with the paper | active |
 | A24 | CPA environment | `cpa_env3.yml`: torch 2.0.0 (+cu117 from PyPI), Python 3.10.14 | uv venv (Python 3.10) from a lockfile resolved under all pip pins of `cpa_env3.yml`; torch **2.0.0+cu118** (same release, CUDA 11.8 build: CUDA 11.7 has no sm_90/H100 kernels); jax CUDA plugins and notebook tooling not installed | Run on H100 | Numerically equivalent up to GPU nondeterminism | active (forced) |
 | A25 | CPA input path | `PertData.load()` (GEARS 0.1.2) on GEARS' processed h5ad: GO filter + cell graph building | Same GO filter with GEARS 0.1.2's `set_pert_genes` / `filter_pert_in_go` on the task data; no cell graphs (unused by CPA); filtered held-out perturbations get the control mean (as A14) | Faster, same data reaches CPA | None on the predicted conditions | active |
+| A26 | Perturbation set + seeded split | GEARS 0.1.2 `PertData.load()` drops perturbations whose genes are not in GEARS' GO graph **before** `prepare_split('simulation', seed)` (single) and before the double split; every method and the ground truth see only GO-covered perturbations | Processor splits the unfiltered perturbation list (same seeded code), so the random draws differ: on the Adamson test subset only a minority of the port's held-out perturbations are held out in the original's seed 1 (labels compared by the reproduction report's split table, `evaluation/test_subsets`) | Not intended (found 2026-12-10 by the reproduction report) | Different held-out sets than the paper; extra (non-GO) perturbations evaluated | open (QUESTIONS #12) |
 
 ## B. Port vs OP conventions
 
@@ -55,5 +56,6 @@ Original: paper <https://doi.org/10.1038/s41592-025-02772-6>, code
 ## Known sources of divergence (not mismatches)
 - GEARS: GPU training is not bitwise deterministic despite seeds (numpy, random, torch = 1): two runs of
   the same input gave different scores on the Norman test subset. Original: seeded the same way, also nondeterministic.
-- Splits: legacy `np.random` seeding ported exactly; the double split depends on the sorted condition names (A7).
+- Splits: legacy `np.random` seeding ported exactly; the double split depends on the sorted condition names (A7);
+  but the perturbation list the seed is applied to lacks GEARS' GO filter (A26), so held-out sets differ.
 - Linear model: exact SVD instead of irlba (A3); random embedding variants use numpy's generator, not R's `rnorm`.
