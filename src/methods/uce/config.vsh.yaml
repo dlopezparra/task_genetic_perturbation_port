@@ -1,0 +1,100 @@
+__merge__: ../../api/comp_method.yaml
+name: uce
+label: UCE
+summary: "Universal Cell Embeddings (zero-shot): in-silico perturbed control cells are embedded and a ridge regression maps the embedding to expression."
+description: |
+  UCE (Rosen et al. 2023) is a transformer foundation model that embeds a cell from a sample of its
+  expressed genes, each represented by an ESM2 protein embedding. Run as in Ahlmann-Eltze et al.
+  (2025) (`run_uce.py`), zero-shot with the pretrained 4-layer model: 100 control cells are drawn
+  (with replacement); for each condition the target genes' columns are overwritten with values
+  from cells of that condition, the cells are embedded with UCE's `eval_single_anndata.py`
+  (repo commit 8227a65c) and averaged. A ridge regression (scikit-learn, alpha 1) fit on the
+  training conditions (incl. control) maps the embedding to mean log-normalized expression.
+
+  CAUTION, as in the original: UCE gets the cells of the held-out perturbations
+  (`--input_heldout`): the in-silico perturbation of a held-out condition uses the target genes'
+  log-normalized values from that condition's own cells (the authors call it "leaking"). Those
+  values are written into a counts matrix (reconstructed from the log-normalized data), as in
+  the original. Conditions whose target gene is not in the data get the control mean.
+references:
+  doi:
+    - 10.1101/2023.11.28.568918
+links:
+  repository: https://github.com/snap-stanford/UCE
+  documentation: https://github.com/snap-stanford/UCE#readme
+info:
+  preferred_normalization: log_cp10k
+  # the run_benchmark workflow passes --input_heldout only to components with this flag
+  uses_heldout_cells: true
+arguments:
+  - name: --model_type
+    type: string
+    default: 4layers
+    choices: [4layers]
+    description: "UCE model. The original also ran the 33-layer model; only the 4-layer model is in the image."
+  - name: --seed
+    type: integer
+    default: 1
+    description: numpy seed of the run (control cells, target-gene values), as `--seed` of the original.
+  - name: --uce_seed
+    type: integer
+    default: 1
+    description: "Seed of UCE's gene sampling (unseeded in the original); condition i uses uce_seed + i."
+  - name: --device
+    type: string
+    default: cuda
+    choices: [cuda, cpu]
+resources:
+  - type: python_script
+    path: script.py
+  - path: uce_runner.py
+  - path: requirements.lock
+  - path: /src/helper_functions/perturbation_helpers.py
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      # uce_env.yml of the original (Python 3.10.14; torch 2.1.1 from PyPI = CUDA 12.1 build, has sm_90),
+      # all pip pins with --no-deps in its own venv; the wrapper (Python 3.12) does the zarr I/O.
+      - type: docker
+        copy: ["requirements.lock /opt/uce_requirements.lock"]
+        run:
+          - pip install --no-cache-dir uv &&
+            uv venv --python 3.10 /opt/uce_env &&
+            uv pip install --python /opt/uce_env/bin/python --no-cache --no-deps -r /opt/uce_requirements.lock &&
+            /opt/uce_env/bin/python -c "import torch, scanpy, accelerate, sklearn; print('torch', torch.__version__, torch.cuda.get_arch_list(), 'scanpy', scanpy.__version__, 'accelerate', accelerate.__version__)"
+      # UCE code at the commit cited by the paper
+      - type: docker
+        run:
+          - mkdir -p /opt/UCE && cd /opt/UCE &&
+            curl -sSfL https://github.com/snap-stanford/UCE/archive/8227a65cdd021b9186ef86671d2aef5c895c8e4b.tar.gz | tar xz --strip-components=1 &&
+            test -f eval_single_anndata.py
+      # UCE model files (figshare 24320806; the files eval_single_anndata.py downloads itself), one layer per file
+      - type: docker
+        run:
+          - cd /opt/UCE/model_files &&
+            curl -sSfL -o species_chrom.csv https://api.figshare.com/v2/file/download/42706558 &&
+            curl -sSfL -o species_offsets.pkl https://api.figshare.com/v2/file/download/42706555 &&
+            sha256sum species_chrom.csv species_offsets.pkl
+      - type: docker
+        run:
+          - cd /opt/UCE/model_files &&
+            curl -sSfL -o protein_embeddings.tar.gz https://api.figshare.com/v2/file/download/42715213 &&
+            sha256sum protein_embeddings.tar.gz && tar xzf protein_embeddings.tar.gz && rm protein_embeddings.tar.gz &&
+            ls protein_embeddings
+      - type: docker
+        run:
+          - cd /opt/UCE/model_files &&
+            curl -sSfL -o all_tokens.torch https://api.figshare.com/v2/file/download/42706585 &&
+            sha256sum all_tokens.torch
+      - type: docker
+        run:
+          - cd /opt/UCE/model_files &&
+            curl -sSfL -o 4layer_model.torch https://api.figshare.com/v2/file/download/42706576 &&
+            sha256sum 4layer_model.torch
+runners:
+  - type: executable
+    docker_run_args: ["--gpus all"]
+  - type: nextflow
+    directives:
+      label: [midtime, highmem, midcpu, gpu]

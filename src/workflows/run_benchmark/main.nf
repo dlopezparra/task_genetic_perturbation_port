@@ -16,7 +16,9 @@ methods = [
   mean_baseline,
   linear_model,
   gears,
-  cpa
+  cpa,
+  uce,
+  geneformer
 ]
 
 // construct list of metrics

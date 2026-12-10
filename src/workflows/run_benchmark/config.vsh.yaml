@@ -152,6 +152,8 @@ dependencies:
   - name: methods/linear_model
   - name: methods/gears
   - name: methods/cpa
+  - name: methods/uce
+  - name: methods/geneformer
   - name: metrics/perturbation_effect
   - name: metrics/genetic_interaction
 

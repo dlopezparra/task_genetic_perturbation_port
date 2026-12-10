@@ -1,0 +1,85 @@
+__merge__: ../../api/comp_method.yaml
+name: geneformer
+label: Geneformer
+summary: "Geneformer fine-tuned as a perturbation classifier; in-silico perturbed control cells are embedded and a ridge regression maps the embedding to expression."
+description: |
+  Geneformer (Theodoris et al. 2023) is a transformer pretrained on rank-value encoded single-cell
+  transcriptomes. Run as in Ahlmann-Eltze et al. (2025) (`run_geneformer.py`): the 95M model
+  gf-12L-95M-i4096 (geneformer 0.1.0) is fine-tuned as a cell classifier of the training
+  perturbations (at most 300 cells per class, 2 frozen layers, Geneformer's default 10 epochs);
+  for each condition, up to 150 control cells are perturbed in silico (`delete` on
+  single-perturbation data, `overexpress` on double-perturbation data, as the original's jobs)
+  and their `<cls>` embeddings averaged. The control condition gets a zero embedding (as the
+  original). A ridge regression (scikit-learn, alpha 1) fit on the training conditions maps the
+  embedding to mean log-normalized expression. Counts for the tokenizer are reconstructed from the
+  log-normalized data. Conditions with a gene outside Geneformer's Ensembl dictionary get the
+  control mean. Geneformer does not see held-out cells.
+references:
+  doi:
+    - 10.1038/s41586-023-06139-9
+links:
+  repository: https://huggingface.co/ctheodoris/Geneformer
+  documentation: https://geneformer.readthedocs.io
+info:
+  preferred_normalization: log_cp10k
+arguments:
+  - name: --perturbation_type
+    type: string
+    default: auto
+    choices: [auto, delete, overexpress]
+    description: "In-silico perturbation; auto = overexpress on double-perturbation data, delete otherwise (as the original's jobs)."
+  - name: --ncells_training
+    type: integer
+    default: 300
+    description: Maximum number of training cells per perturbation for the fine-tuning.
+  - name: --seed
+    type: integer
+    default: 1
+  - name: --device
+    type: string
+    default: cuda
+    choices: [cuda, cpu]
+resources:
+  - type: python_script
+    path: script.py
+  - path: geneformer_runner.py
+  - path: requirements.lock
+  - path: /src/helper_functions/perturbation_helpers.py
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      # geneformer_env.yml of the original (Python 3.10.14, torch 2.3.0 from PyPI = CUDA 12.1 build with sm_90,
+      # transformers 4.47.0), all pip pins with --no-deps in its own venv; the wrapper (Python 3.12) does the zarr I/O.
+      - type: docker
+        copy: ["requirements.lock /opt/geneformer_requirements.lock"]
+        run:
+          - pip install --no-cache-dir uv &&
+            uv venv --python 3.10 /opt/geneformer_env &&
+            uv pip install --python /opt/geneformer_env/bin/python --no-cache --no-deps -r /opt/geneformer_requirements.lock
+      # Geneformer code + 95M model at HF commit 01d3ea89 (2025-01-10): the last commit before the original's
+      # Geneformer script was finalized (2025-01-26); the original installed geneformer 0.1.0 from an unpinned clone.
+      - type: docker
+        run:
+          - GIT_LFS_SKIP_SMUDGE=1 git clone -q https://huggingface.co/ctheodoris/Geneformer /opt/Geneformer &&
+            cd /opt/Geneformer && git checkout -q 01d3ea8993c2a49704375d7ee6175210cfa33f11 &&
+            for f in geneformer/ensembl_mapping_dict_gc95M.pkl geneformer/gene_median_dictionary_gc95M.pkl
+                     geneformer/gene_name_id_dict_gc95M.pkl geneformer/token_dictionary_gc95M.pkl
+                     gf-12L-95M-i4096/model.safetensors gf-12L-95M-i4096/training_args.bin; do
+              curl -sSfL -o $f https://huggingface.co/ctheodoris/Geneformer/resolve/01d3ea8993c2a49704375d7ee6175210cfa33f11/$f; done &&
+            printf '%s\n'
+              "0819bcbd869cfa14279449b037eb9ed1d09a91310e77bd1a19d927465030e95c  geneformer/ensembl_mapping_dict_gc95M.pkl"
+              "a51c53f6a771d64508dfaf61529df70e394c53bd20856926117ae5d641a24bf5  geneformer/gene_median_dictionary_gc95M.pkl"
+              "fabfa0c2f49c598c59ae432a32c3499a5908c033756c663b5e0cddf58deea8e1  geneformer/gene_name_id_dict_gc95M.pkl"
+              "67c445f4385127adfc48dcc072320cd65d6822829bf27dd38070e6e787bc597f  geneformer/token_dictionary_gc95M.pkl"
+              "4365ba23e393fcfa0e65a94ac64a0983cd788bd23a8d4914f4ab66f85cfe043c  gf-12L-95M-i4096/model.safetensors"
+              "21a45980734b138029422e95a5601def858821a9ec02cd473938b9f525ac108d  gf-12L-95M-i4096/training_args.bin"
+              | sha256sum -c - &&
+            uv pip install --python /opt/geneformer_env/bin/python --no-cache --no-deps -e /opt/Geneformer &&
+            /opt/geneformer_env/bin/python -c "import geneformer, torch, transformers; print('geneformer ok, torch', torch.__version__, 'transformers', transformers.__version__)"
+runners:
+  - type: executable
+    docker_run_args: ["--gpus all"]
+  - type: nextflow
+    directives:
+      label: [midtime, highmem, midcpu, gpu]
