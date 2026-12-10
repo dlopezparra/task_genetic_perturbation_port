@@ -15,7 +15,8 @@ methods = [
   additive,
   mean_baseline,
   linear_model,
-  gears
+  gears,
+  cpa
 ]
 
 // construct list of metrics

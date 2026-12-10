@@ -1,0 +1,77 @@
+__merge__: ../../api/comp_method.yaml
+name: cpa
+label: CPA
+summary: "Compositional Perturbation Autoencoder: an autoencoder whose latent space adds learned embeddings of the perturbations to a basal cell state."
+description: |
+  CPA (Lotfollahi et al. 2023) encodes a cell into a basal state, adds learned perturbation
+  (and dose) embeddings, and decodes counts with a negative binomial likelihood; combinations
+  are sums of single embeddings. Run as in Ahlmann-Eltze et al. (2025) (`run_cpa.py`):
+  cpa-tools 0.8.8, its hyperparameters, counts reconstructed from the log-normalized data,
+  prediction = mean of the log-normalized NB means of randomly drawn control cells, one per
+  observed cell of the condition.
+
+  CAUTION, as in the original: CPA gets the cells of the held-out perturbations
+  (`--input_heldout`). The `test` perturbations are its validation set (early stopping and best
+  state), all held-out perturbations are categories of the model (adversary classes), and the
+  number of predicted cells per condition equals its observed cell count. Conditions with a gene
+  outside GEARS' GO gene list are dropped first (the original loads the data through GEARS);
+  they get the control mean. The original only ran CPA on double perturbation data.
+references:
+  doi:
+    - 10.15252/msb.202211517
+links:
+  repository: https://github.com/theislab/cpa
+  documentation: https://cpa-tools.readthedocs.io
+info:
+  preferred_normalization: log_cp10k
+  # the run_benchmark workflow passes --input_heldout only to components with this flag
+  uses_heldout_cells: true
+arguments:
+  - name: --max_epochs
+    type: integer
+    default: 2000
+  - name: --batch_size
+    type: integer
+    default: 2048
+  - name: --seed
+    type: integer
+    default: 1
+    description: numpy seed of the run (control-cell sampling). CPA's own seed is fixed to 8206 as in the original.
+  - name: --device
+    type: string
+    default: cuda
+    choices: [cuda, cpu]
+resources:
+  - type: python_script
+    path: script.py
+  - path: cpa_runner.py
+  - path: requirements.lock
+  - path: /src/helper_functions/perturbation_helpers.py
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      # cpa_env3.yml of the original (Python 3.10, cpa-tools 0.8.8, scvi-tools 0.20.3, anndata 0.9.2,
+      # torch 2.0.0) as a uv lockfile in its own venv; the wrapper (Python 3.12) does the zarr I/O.
+      # torch 2.0.0+cu118 instead of +cu117: same torch release, the build with sm_90 (H100) kernels.
+      - type: docker
+        copy: ["requirements.lock /opt/cpa_requirements.lock"]
+        run:
+          - pip install --no-cache-dir uv &&
+            uv venv --python 3.10 /opt/cpa &&
+            uv pip install --python /opt/cpa/bin/python --no-cache --no-deps
+              --index-url https://download.pytorch.org/whl/cu118 --extra-index-url https://pypi.org/simple
+              --index-strategy unsafe-best-match -r /opt/cpa_requirements.lock &&
+            /opt/cpa/bin/python -c "import cpa, scvi, gears.version, torch; print('cpa', cpa.__version__, 'scvi', scvi.__version__, 'gears', gears.version.__version__, 'torch', torch.__version__, torch.cuda.get_arch_list())"
+      # GEARS' gene lists (Harvard Dataverse): the original drops conditions outside them via PertData.load
+      - type: docker
+        run:
+          - mkdir -p /opt/gears_data && cd /opt/gears_data &&
+            curl -sSfL -o gene2go_all.pkl https://dataverse.harvard.edu/api/access/datafile/6153417 &&
+            curl -sSfL -o essential_all_data_pert_genes.pkl https://dataverse.harvard.edu/api/access/datafile/6934320
+runners:
+  - type: executable
+    docker_run_args: ["--gpus all"]
+  - type: nextflow
+    directives:
+      label: [midtime, midmem, midcpu, gpu]

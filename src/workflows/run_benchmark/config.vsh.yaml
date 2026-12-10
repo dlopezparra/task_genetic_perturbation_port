@@ -151,6 +151,7 @@ dependencies:
   - name: methods/mean_baseline
   - name: methods/linear_model
   - name: methods/gears
+  - name: methods/cpa
   - name: metrics/perturbation_effect
   - name: metrics/genetic_interaction
 
