@@ -1,0 +1,101 @@
+__merge__: ../../api/comp_method.yaml
+name: scgpt
+label: scGPT
+summary: "scGPT foundation model (whole-human checkpoint) fine-tuned for perturbation prediction with GEARS' data loader."
+description: |
+  scGPT (Cui et al. 2024) is a transformer pretrained on 33 million human cells. Run as in
+  Ahlmann-Eltze et al. (2025) (`run_scgpt.py`, after scGPT's v0.2.1 perturbation tutorial): the
+  scGPT_human checkpoint (encoder, value encoder and transformer weights) is fine-tuned to predict
+  the expression of perturbed cells from control cells plus perturbation flags (GEARS data loader,
+  all genes, max. 1536 genes per training sequence, 15 epochs, lr 1e-4, StepLR 0.9, batch 64, AMP,
+  flash-attention). The prediction for a condition is the mean over 100 randomly drawn control
+  cells. Conditions whose genes are not in the data get the control mean.
+
+  CAUTION, as in the original: scGPT gets the cells of the held-out perturbations
+  (`--input_heldout`): the best epoch is chosen by the loss on the `val` perturbations, which are
+  also evaluated.
+references:
+  doi:
+    - 10.1038/s41592-024-02201-0
+links:
+  repository: https://github.com/bowang-lab/scGPT
+  documentation: https://scgpt.readthedocs.io/en/v0.2.1/tutorial_perturbation.html
+info:
+  preferred_normalization: log_cp10k
+  # the run_benchmark workflow passes --input_heldout only to components with this flag
+  uses_heldout_cells: true
+arguments:
+  - name: --epochs
+    type: integer
+    default: 15
+  - name: --pool_size
+    type: integer
+    default: 100
+    description: Number of control cells averaged per predicted condition.
+  - name: --seed
+    type: integer
+    default: 1
+resources:
+  - type: python_script
+    path: script.py
+  - path: scgpt_runner.py
+  - path: requirements.lock
+  - path: /src/helper_functions/perturbation_helpers.py
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      # flashattn_env.yml of the original (conda, Python 3.10.14). flash-attn 1.0.4 has to be compiled; for
+      # H100 (sm_90) it needs CUDA >= 11.8, and torch 1.13.1 has no CUDA 11.8 build -> torch 2.0.1+cu118.
+      # Toolchain for the compile from conda: nvcc 11.8 + gcc/g++ 11 (nvcc 11.8 rejects the base image's gcc 14).
+      - type: docker
+        copy: ["requirements.lock /opt/scgpt_requirements.lock"]
+        run:
+          - curl -sSfL https://micro.mamba.pm/api/micromamba/linux-64/2.0.5 | tar -xj -C /usr/local bin/micromamba &&
+            micromamba create -y -p /opt/scgpt --strict-channel-priority -c nvidia/label/cuda-11.8.0 -c conda-forge
+              python=3.10.14 pip gcc=11 gxx=11 cuda-nvcc=11.8 cuda-cudart-dev=11.8 cuda-libraries-dev=11.8 cuda-cccl=11.8 ninja &&
+            micromamba list -p /opt/scgpt | grep -E "cublas|cusolver|cusparse|nvcc|cccl" &&
+            micromamba clean -a -y &&
+            pip install --no-cache-dir uv &&
+            uv pip install --python /opt/scgpt/bin/python --no-cache --no-deps
+              --index-url https://download.pytorch.org/whl/cu118 --extra-index-url https://pypi.org/simple
+              --index-strategy unsafe-best-match -r /opt/scgpt_requirements.lock &&
+            uv pip install --python /opt/scgpt/bin/python --no-cache --no-deps --target /opt/gears_0.1.2 "cell-gears==0.1.2"
+      - type: docker
+        run:
+          - export PATH=/opt/scgpt/bin:$PATH CUDA_HOME=/opt/scgpt MAX_JOBS=8
+              CPATH=/opt/scgpt/targets/x86_64-linux/include:/opt/scgpt/include
+              LIBRARY_PATH=/opt/scgpt/targets/x86_64-linux/lib:/opt/scgpt/lib &&
+            find /opt/scgpt -name cusparse.h -o -name complex.h -path "*thrust*" | head -3 &&
+            nvcc --version | tail -2 && g++ --version | head -1 &&
+            /opt/scgpt/bin/pip install --no-cache-dir --no-build-isolation --no-deps flash-attn==1.0.4 &&
+            (/opt/scgpt/bin/pip check || true) &&
+            /opt/scgpt/bin/python -c "import torch, flash_attn, scgpt, gears.version; from flash_attn.flash_attention import FlashMHA; from scgpt.model import TransformerGenerator; print('torch', torch.__version__, 'flash_attn', __import__('importlib.metadata').metadata.version('flash-attn'), 'scgpt', scgpt.__version__, 'gears', gears.version.__version__)"
+      # GEARS' gene lists (Harvard Dataverse) and scFoundation's GEARS fork (0.0.2) + its gene2go.pkl, as in the gears component
+      - type: docker
+        run:
+          - mkdir -p /opt/gears_data && cd /opt/gears_data &&
+            curl -sSfL -o gene2go_all.pkl https://dataverse.harvard.edu/api/access/datafile/6153417 &&
+            curl -sSfL -o essential_all_data_pert_genes.pkl https://dataverse.harvard.edu/api/access/datafile/6934320 &&
+            mkdir -p /opt/gears_scfoundation/gears /opt/gears_data_scfoundation &&
+            cd /opt/gears_scfoundation/gears &&
+            for f in __init__.py data_utils.py gears.py inference.py model.py pertdata.py utils.py version.py genes_with_hi_mean.npy; do
+              curl -sSfL -o $f https://raw.githubusercontent.com/biomap-research/scFoundation/aa51ac12ce3c9fd13bc7f918cf70f5f12e10cd37/GEARS/gears/$f; done &&
+            curl -sSfL -o /opt/gears_data_scfoundation/gene2go.pkl https://raw.githubusercontent.com/biomap-research/scFoundation/aa51ac12ce3c9fd13bc7f918cf70f5f12e10cd37/GEARS/data/gene2go.pkl
+      # scGPT whole-human checkpoint (Google Drive folder linked in scGPT's README), sha256-checked
+      - type: docker
+        run:
+          - pip install --no-cache-dir gdown==5.2.0 &&
+            gdown --folder https://drive.google.com/drive/folders/1oWh_-ZRdhtoGQ2Fw24HP41FgLoomVo-y -O /opt/scgpt_human &&
+            cd /opt/scgpt_human &&
+            printf '%s\n'
+              "c18e075e018140cb8b2d9029387b9de26607a5ce6a8ccabd6ead70cd76b95d60  args.json"
+              "6cb5d451ab5c4b33eb673adbe4fddc61d2389df1b89b7651a9fe2e557572b922  best_model.pt"
+              "acca93d114ca62c3f0f50debbd23e8c87f0714f4737764454f6b2b13f2e8580f  vocab.json"
+              | sha256sum -c -
+runners:
+  - type: executable
+    docker_run_args: ["--gpus all"]
+  - type: nextflow
+    directives:
+      label: [midtime, highmem, midcpu, gpu]

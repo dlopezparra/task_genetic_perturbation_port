@@ -18,7 +18,8 @@ methods = [
   gears,
   cpa,
   uce,
-  geneformer
+  geneformer,
+  scgpt
 ]
 
 // construct list of metrics

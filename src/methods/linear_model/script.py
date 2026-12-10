@@ -1,6 +1,7 @@
 import sys
 import anndata as ad
 import numpy as np
+import pandas as pd
 
 ## VIASH START
 par = {
@@ -15,6 +16,7 @@ par = {
     "seed": 1,
     "gears_go_embedding": "/opt/gears_go_embedding.tsv",
     "replogle_embedding_dir": "/opt",
+    "scgpt_gene_embedding": "/opt/scgpt_gene_embedding.tsv",
 }
 meta = {"name": "linear_model", "resources_dir": "src/helper_functions"}
 ## VIASH END
@@ -52,8 +54,21 @@ if par["gene_embedding"] == "training_data":
 elif par["gene_embedding"] == "random":
     # rnorm(nrow(psce) * pca_dim)
     G = rng.normal(size=(len(genes), K))
+elif par["gene_embedding"] == "scgpt":
+    # `extract_gene_embedding_scgpt.py`: scGPT_human token embeddings after the encoder's LayerNorm
+    # (TSV: one column per vocabulary token). As the original (`gene_matches`), only genes with an
+    # embedding are fit and predicted; the others get the control mean (port: every gene needs a value).
+    emb = pd.read_csv(par["scgpt_gene_embedding"], sep="\t")
+    emb_genes = pd.Index(emb.columns)
+    gene_rows = np.where(emb_genes.get_indexer(genes) >= 0)[0]
+    G = emb[genes[gene_rows]].to_numpy(dtype=np.float64).T  # matched genes x 512
+    KG = G.shape[1]
+    print(f">> scGPT gene embedding: {len(gene_rows)} of {len(genes)} genes matched", flush=True)
 else:
     raise ValueError(f"unknown gene_embedding {par['gene_embedding']}")
+if par["gene_embedding"] != "scgpt":
+    KG = K
+    gene_rows = np.arange(len(genes))
 
 # perturbation embedding
 if par["pert_embedding"] == "training_data":
@@ -103,17 +118,19 @@ def embed(p):
 # training conditions with an embedding (original: match of condition names to the embedding)
 fit_cols = [i for i, p in enumerate(names) if p in pert_emb]
 print(f">> Gene embedding: {par['gene_embedding']}, perturbation embedding: {par['pert_embedding']}", flush=True)
-print(f">> Fitting on {len(fit_cols)} of {len(names)} training conditions, K = {K}, L = {L}, lambda = {lam}", flush=True)
-Y = change[:, fit_cols]
+print(f">> Fitting on {len(fit_cols)} of {len(names)} training conditions, K = {KG}, L = {L}, lambda = {lam}", flush=True)
+Y = change[np.ix_(gene_rows, fit_cols)]
 B = np.column_stack([pert_emb[names[i]] for i in fit_cols])  # L x n_train
 center = Y.mean(axis=1)
 Y = Y - center[:, None]
-W = np.linalg.solve(G.T @ G + lam * np.eye(K), G.T @ Y @ B.T) @ np.linalg.inv(B @ B.T + lam * np.eye(L))
+W = np.linalg.solve(G.T @ G + lam * np.eye(KG), G.T @ Y @ B.T) @ np.linalg.inv(B @ B.T + lam * np.eye(L))
 W[np.isnan(W)] = 0
 
 embs = [embed(p) for p in test_perts]
 n_missing = sum(e is None for e in embs)
 print(f">> {n_missing} held-out perturbations without an embedding (zero embedding)", flush=True)
 P = np.column_stack([e if e is not None else np.zeros(L) for e in embs])  # L x n_test
-pred = (G @ W @ P + center[:, None] + baseline[:, None]).T
+pred = np.tile(baseline[:, None], (1, P.shape[1]))  # genes without a gene embedding: control mean
+pred[gene_rows] = G @ W @ P + center[:, None] + baseline[gene_rows, None]
+pred = pred.T
 write_prediction(pred, test, meta["name"], par["output"])

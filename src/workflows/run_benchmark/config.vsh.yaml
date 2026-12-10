@@ -154,6 +154,7 @@ dependencies:
   - name: methods/cpa
   - name: methods/uce
   - name: methods/geneformer
+  - name: methods/scgpt
   - name: metrics/perturbation_effect
   - name: metrics/genetic_interaction
 
