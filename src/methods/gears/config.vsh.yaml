@@ -63,6 +63,7 @@ engines:
               "torch==2.3.0" "torch-geometric==2.5.3" "cell-gears==0.1.2" "scanpy==1.10.1"
               "anndata==0.10.7" "numpy==1.26.4" "pandas==2.2.2" "scipy==1.13.1" "scikit-learn==1.5.0"
               "networkx==3.3" "dcor==0.6" "h5py==3.11.0" "numba==0.59.1" "tqdm==4.66.4" "matplotlib==3.9.0"
+              "statsmodels==0.14.2"
       # GEARS' GO resources (Harvard Dataverse), fetched at build time so runs need no network
       - type: docker
         run:
@@ -71,6 +72,22 @@ engines:
             curl -sSfL -o essential_all_data_pert_genes.pkl https://dataverse.harvard.edu/api/access/datafile/6934320 &&
             curl -sSfL -o go_essential_all.tar.gz https://dataverse.harvard.edu/api/access/datafile/6934319 &&
             tar xzf go_essential_all.tar.gz && rm go_essential_all.tar.gz && ls -la /opt/gears_data
+      # scFoundation's GEARS fork (0.0.2), used by the original for norman_from_scfoundation
+      # (run_gears.py puts it first on sys.path inside the same gears_env2), pinned to a commit;
+      # its gene2go.pkl and the go.csv its README points to (GO graph read from <dataset>/go.csv)
+      - type: docker
+        run:
+          - mkdir -p /opt/gears_scfoundation/gears /opt/gears_data_scfoundation &&
+            cd /opt/gears_scfoundation/gears &&
+            for f in __init__.py data_utils.py gears.py inference.py model.py pertdata.py utils.py version.py genes_with_hi_mean.npy; do
+              curl -sSfL -o $f https://raw.githubusercontent.com/biomap-research/scFoundation/aa51ac12ce3c9fd13bc7f918cf70f5f12e10cd37/GEARS/gears/$f; done &&
+            cd /opt/gears_data_scfoundation &&
+            curl -sSfL -o gene2go.pkl https://raw.githubusercontent.com/biomap-research/scFoundation/aa51ac12ce3c9fd13bc7f918cf70f5f12e10cd37/GEARS/data/gene2go.pkl &&
+            curl -sSfL -o go.csv.zip "https://www.dropbox.com/s/wl0uxiz5z9dbliv/go.csv.zip?dl=1" &&
+            echo "ea11721387e165bbaccd102b9756c8b650a33d589e4cfe24e20336bbb09102aa  go.csv.zip" | sha256sum -c &&
+            unzip -p go.csv.zip data/demo/go.csv > go.csv && rm go.csv.zip &&
+            /opt/gears/bin/python -c "import sys; sys.path.insert(0, '/opt/gears_scfoundation'); import gears.version; assert gears.version.__version__ == '0.0.2'" &&
+            ls -la /opt/gears_data_scfoundation
 runners:
   - type: executable
     docker_run_args: ["--gpus all"]

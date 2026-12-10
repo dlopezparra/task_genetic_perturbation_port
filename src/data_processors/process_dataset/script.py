@@ -9,7 +9,7 @@ import scipy.sparse as sp
 
 ## VIASH START
 par = {
-    "input": "resources_test/common/norman2019_subset/dataset.anndata.zarr",
+    "input": "resources_test/common/norman_scfoundation_subset/dataset.anndata.zarr",
     "split": "auto",
     "seed": 1,
     "n_top_genes": 1000,
@@ -35,14 +35,18 @@ def from_gears(p):
     return "ctrl" if not genes else "+".join(genes)
 
 
-def split_double(conds, seed):
-    """`prepare_perturbation_data.py`, branch `norman_from_scfoundation`."""
+def split_double(conds, seed, variant="norman_from_scfoundation"):
+    """`prepare_perturbation_data.py`, branches `norman_from_scfoundation` (test drawn at random)
+    and `norman` (test = first half of the sorted remaining doubles)."""
     np.random.seed(seed)
     single_pert = [x for x in conds if "ctrl" in x]
     double_pert = np.setdiff1d(conds, single_pert).tolist()
     double_training = np.random.choice(double_pert, size=len(double_pert) // 2, replace=False).tolist()
     double_test = np.setdiff1d(double_pert, double_training).tolist()
-    double_test = np.random.choice(double_test, size=len(double_test) // 2, replace=False).tolist()
+    if variant == "norman":
+        double_test = double_test[0:(len(double_test) // 2)]
+    else:
+        double_test = np.random.choice(double_test, size=len(double_test) // 2, replace=False).tolist()
     double_holdout = np.setdiff1d(double_pert, double_training + double_test).tolist()
     return {"train": single_pert + double_training, "test": double_test, "val": double_holdout}
 
@@ -123,26 +127,35 @@ if split_type == "auto":
     split_type = "double" if is_double.any() else "simulation"
 print(f">> Split: {split_type}, seed {par['seed']}", flush=True)
 
-gears_names = [to_gears(p) for p in pert]
+if "gears_condition" in adata.obs:
+    # the condition strings the original split (GEARS names after its GO filter, see the loader)
+    gears_names = adata.obs["gears_condition"].astype(str).to_numpy()
+else:
+    gears_names = np.array([to_gears(p) for p in pert])
 if split_type == "double":
-    # the original takes the sorted categories of `condition`
+    # the original takes the categories of `condition` (np.setdiff1d sorts them)
     conds = sorted(set(gears_names))
-    set2conditions = split_double(conds, par["seed"])
+    variant = "norman" if adata.uns.get("gears_dataset") == "norman" else "norman_from_scfoundation"
+    print(f">> Double split variant: {variant}", flush=True)
+    set2conditions = split_double(conds, par["seed"], variant)
 else:
     # GEARS takes the perturbations in order of appearance (the split does not depend on it)
-    unique_perts = [p for p in pd.unique(np.array(gears_names)) if p != "ctrl"]
+    unique_perts = [p for p in pd.unique(gears_names) if p != "ctrl"]
     set2conditions = split_simulation(unique_perts, par["seed"])
 
-split_of = {from_gears(c): s for s, cs in set2conditions.items() for c in cs}
-split_of["ctrl"] = "train"
-missing = set(pert) - set(split_of)
-assert not missing, f"perturbations without split: {sorted(missing)[:5]}"
-cell_split = np.array([split_of[p] for p in pert])
+split_raw = {c: s for s, cs in set2conditions.items() for c in cs}
+split_raw["ctrl"] = "train"
+missing = set(gears_names) - set(split_raw)
+assert not missing, f"conditions without split: {sorted(missing)[:5]}"
+cell_split = np.array([split_raw[c] for c in gears_names])
+# per perturbation (port names); one GEARS name per perturbation, so this is unambiguous
+split_of = dict(zip(pert, cell_split))
+assert all(split_of[p] == s for p, s in zip(pert, cell_split)), "one perturbation in two splits"
 for s in ["train", "test", "val"]:
     print(f"   {s}: {len({p for p, x in split_of.items() if x == s})} perturbations, "
           f"{(cell_split == s).sum()} cells", flush=True)
 
-uns_short = {k: adata.uns[k] for k in ["dataset_id", "normalization_id"]}
+uns_short = {k: adata.uns[k] for k in ["dataset_id", "normalization_id", "gears_dataset"] if k in adata.uns}
 
 print(">> Train", flush=True)
 is_train = cell_split == "train"

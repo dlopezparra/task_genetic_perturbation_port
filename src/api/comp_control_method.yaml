@@ -38,5 +38,5 @@ test_resources:
     path: /common/component_tests/run_and_check_output.py
   - type: python_script
     path: /common/component_tests/check_config.py
-  - path: /resources_test/task_genetic_perturbation_prediction/norman2019_subset
-    dest: resources_test/task_genetic_perturbation_prediction/norman2019_subset
+  - path: /resources_test/task_genetic_perturbation_prediction/norman_scfoundation_subset
+    dest: resources_test/task_genetic_perturbation_prediction/norman_scfoundation_subset

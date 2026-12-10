@@ -1,5 +1,5 @@
 type: file
-example: "resources_test/task_genetic_perturbation_prediction/norman2019_subset/heldout_cells.anndata.zarr"
+example: "resources_test/task_genetic_perturbation_prediction/norman_scfoundation_subset/heldout_cells.anndata.zarr"
 label: "Held-out cells"
 summary: "Cells of the held-out (evaluated) perturbations, for the methods that used them in the original benchmark."
 description: |
@@ -43,3 +43,9 @@ info:
         name: normalization_id
         description: "Which normalization was used"
         required: true
+      - type: string
+        name: gears_dataset
+        description: |
+          Source dataset as named in the original benchmark; methods that loaded data with a
+          dataset-specific GEARS version in the original (GEARS, CPA) use it to do the same.
+        required: false

@@ -1,20 +1,27 @@
 __merge__: ../../api/comp_data_loader.yaml
 name: gears_dataset
 label: GEARS dataset
-summary: Download a Perturb-seq dataset as preprocessed by GEARS from Harvard Dataverse.
+summary: Download a Perturb-seq dataset as preprocessed by GEARS (Harvard Dataverse) or scFoundation (figshare).
 description: |
   Downloads the `perturb_processed.h5ad` of a GEARS dataset (Roohani et al. 2023) from Harvard
   Dataverse, the source used by Ahlmann-Eltze et al. (2025) for the single perturbation
   datasets. `.X` (log-normalized expression on the GEARS gene set) becomes
   `layers["normalized"]`; `layers["counts"]` is kept if present. Perturbation names are
-  converted from GEARS (`A+ctrl`, `ctrl+A`, `A+B`) to `A` / sorted `A+B` / `ctrl`.
+  converted from GEARS (`A+ctrl`, `ctrl+A`, `A+B`) to `A` / sorted `A+B` / `ctrl`; the GEARS name
+  is kept in `obs.gears_condition` because the original's seeded splits depend on it.
+
+  As GEARS' `PertData.load()` (used by every script of the original), cells of conditions whose
+  genes are not in the GEARS GO graph are dropped first (`gene2go_all.pkl` ∩
+  `essential_all_data_pert_genes.pkl`; on `norman_from_scfoundation` this gives the same result as
+  scFoundation's GEARS fork). `norman_from_scfoundation` is the original's double-perturbation
+  dataset (scFoundation's preprocessing of Norman et al., figshare 44477939).
 
   Optionally subsamples cells per perturbation and genes, to create small test data.
 arguments:
   - name: "--dataset"
     type: string
     required: true
-    choices: [norman, adamson, replogle_k562_essential, replogle_rpe1_essential]
+    choices: [norman_from_scfoundation, norman, adamson, replogle_k562_essential, replogle_rpe1_essential]
     description: GEARS dataset name.
   - name: "--dataset_id"
     type: string

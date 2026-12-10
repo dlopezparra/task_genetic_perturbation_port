@@ -1,5 +1,5 @@
 type: file
-example: "resources_test/task_genetic_perturbation_prediction/norman2019_subset/score.json"
+example: "resources_test/task_genetic_perturbation_prediction/norman_scfoundation_subset/score.json"
 label: Score
 summary: "File indicating the score of a metric."
 info:

@@ -11,9 +11,9 @@ import scipy.sparse as sp
 
 ## VIASH START
 par = {
-    "input_train": "resources_test/task_genetic_perturbation_prediction/norman2019_subset/train.anndata.zarr",
-    "input_test": "resources_test/task_genetic_perturbation_prediction/norman2019_subset/test.anndata.zarr",
-    "input_heldout": "resources_test/task_genetic_perturbation_prediction/norman2019_subset/heldout_cells.anndata.zarr",
+    "input_train": "resources_test/task_genetic_perturbation_prediction/norman_scfoundation_subset/train.anndata.zarr",
+    "input_test": "resources_test/task_genetic_perturbation_prediction/norman_scfoundation_subset/test.anndata.zarr",
+    "input_heldout": "resources_test/task_genetic_perturbation_prediction/norman_scfoundation_subset/heldout_cells.anndata.zarr",
     "output": "prediction.anndata.zarr",
     "epochs": 20,
     "hidden_size": 64,
@@ -69,6 +69,9 @@ gears_adata = ad.AnnData(
     obs=pd.DataFrame({
         "condition": pd.Categorical(conditions, categories=obj(sorted(set(conditions)))),
         "cell_type": pd.Categorical(obj(["cell"] * len(pert)), categories=obj(["cell"])),
+        # scFoundation's GEARS fork appends obs['total_count'] to each cell's features; without a
+        # single-cell model (model_type=None, as in the original) forward() drops it again
+        "total_count": np.zeros(len(pert)),
     }, index=obj(list(train.obs_names) + list(heldout.obs_names))),
     var=pd.DataFrame({"gene_name": np.array(obj(train.var["feature_name"]), dtype=object)},
                      index=obj(train.var_names)),
@@ -81,9 +84,14 @@ test_perts = test.obs["perturbation"].astype(str).tolist()
 with open(os.path.join(work, "test_perts.json"), "w") as f:
     json.dump(test_perts, f)
 
+# run_gears.py: norman_from_scfoundation is run with scFoundation's GEARS fork (0.0.2), every other
+# dataset with GEARS 0.1.2
+flavor = "scfoundation_fork" if train.uns.get("gears_dataset") == "norman_from_scfoundation" else "gears_0.1.2"
+print(f">> GEARS flavor: {flavor}", flush=True)
 cmd = [
     "/opt/gears/bin/python", "-u", os.path.join(meta["resources_dir"], "gears_runner.py"),
-    "--work_dir", work, "--gears_data", "/opt/gears_data",
+    "--work_dir", work, "--flavor", flavor,
+    "--gears_data", "/opt/gears_data_scfoundation" if flavor == "scfoundation_fork" else "/opt/gears_data",
     "--epochs", str(par["epochs"]), "--hidden_size", str(par["hidden_size"]),
     "--batch_size", str(par["batch_size"]), "--seed", str(par["seed"]), "--device", par["device"],
 ]

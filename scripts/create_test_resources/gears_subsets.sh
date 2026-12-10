@@ -1,13 +1,16 @@
 #!/bin/bash
-# Creates the test resources: small subsets of two GEARS datasets (Norman 2019: double
-# perturbations; Adamson 2016: single perturbations), processed into train/test/solution,
+# Creates the test resources: small subsets of the original's datasets (Norman 2019 as
+# preprocessed by scFoundation = the original's double-perturbation dataset; GEARS Adamson 2016:
+# single perturbations), processed into train/test/solution,
 # plus one prediction (linear_model) and one score.
 #
 # Decisions (see notes/DECISIONS.md):
-# - source: GEARS perturb_processed.h5ad from Harvard Dataverse (downloaded by the loader)
+# - source: as the original (scFoundation h5ad from figshare; GEARS perturb_processed.h5ad from
+#   Harvard Dataverse), GEARS GO filter applied first (downloaded / filtered by the loader)
 # - subsample (seed 1): <= 30 cells per perturbation, <= 300 control cells,
 #   genes = 2000 highest control mean + all measured target genes; all perturbations kept
-# - split: processor default (auto -> double for Norman, GEARS simulation for Adamson), seed 1
+# - split: processor default (auto -> double for Norman, GEARS simulation for Adamson), seed 1;
+#   all conditions are kept, so the held-out perturbations equal the original's seed 1
 # Scores on these subsets validate the pipeline only.
 set -eo pipefail
 
@@ -24,7 +27,7 @@ make_subset() {
     --dataset "$gears" --dataset_id "$id" --dataset_name "$name" \
     --dataset_url "$url" --dataset_reference "$ref" \
     --dataset_summary "$summary" \
-    --dataset_description "$summary Subset for testing: at most 30 cells per perturbation, 300 control cells, 2000 genes with the highest control mean plus the measured target genes. Preprocessed by GEARS (Roohani et al. 2023)." \
+    --dataset_description "$summary Subset for testing: at most 30 cells per perturbation, 300 control cells, 2000 genes with the highest control mean plus the measured target genes. Preprocessed as in the original benchmark (GEARS / scFoundation)." \
     --max_cells_per_perturbation 30 --max_control_cells 300 --n_genes 2000 --seed 1 \
     --output "$common/dataset.anndata.zarr"
 
@@ -48,7 +51,7 @@ make_subset() {
     --output "$out/score.json"
 }
 
-make_subset norman norman2019_subset "Norman et al. 2019 (subset)" \
+make_subset norman_from_scfoundation norman_scfoundation_subset "Norman et al. 2019, scFoundation preprocessing (subset)" \
   "https://doi.org/10.1126/science.aax4438" \
   "@article{norman2019exploring, title={Exploring genetic interaction manifolds constructed from rich single-cell phenotypes}, author={Norman, Thomas M and Horlbeck, Max A and Replogle, Joseph M and others}, journal={Science}, volume={365}, number={6455}, pages={786--793}, year={2019}, doi={10.1126/science.aax4438}}" \
   "CRISPRa Perturb-seq of single and double gene activations in K562 cells."

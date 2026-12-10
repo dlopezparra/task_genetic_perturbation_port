@@ -28,8 +28,8 @@ arguments:
     direction: output
     required: true
 test_resources:
-  - path: /resources_test/common/norman2019_subset
-    dest: resources_test/common/norman2019_subset
+  - path: /resources_test/common/norman_scfoundation_subset
+    dest: resources_test/common/norman_scfoundation_subset
   - type: python_script
     path: /common/component_tests/run_and_check_output.py
       

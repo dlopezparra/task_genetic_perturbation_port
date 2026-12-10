@@ -1,5 +1,5 @@
 type: file
-example: "resources_test/common/norman2019_subset/dataset.anndata.zarr"
+example: "resources_test/common/norman_scfoundation_subset/dataset.anndata.zarr"
 label: "Common Dataset"
 summary: Single-cell Perturb-seq data with one row per cell and the perturbation of each cell.
 info:
@@ -26,6 +26,12 @@ info:
         name: is_control
         description: Whether the cell is an unperturbed control cell.
         required: true
+      - type: string
+        name: gears_condition
+        description: |
+          The condition name as the original benchmark used it (GEARS format, e.g. `CEBPA+ctrl`,
+          `KLF1+CEBPA`). The seeded splits of the original depend on these strings.
+        required: false
     var:
       - type: string
         name: feature_name
@@ -65,3 +71,9 @@ info:
         name: normalization_id
         description: "Which normalization was used"
         required: true
+      - type: string
+        name: gears_dataset
+        description: |
+          Source dataset as named in the original benchmark (e.g. `norman_from_scfoundation`,
+          `adamson`); selects the original's split variant.
+        required: false

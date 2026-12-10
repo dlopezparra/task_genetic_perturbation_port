@@ -1,4 +1,5 @@
-"""Runs GEARS 0.1.2 (Python 3.10 env) as in `run_gears.py` of Ahlmann-Eltze et al. (2025)."""
+"""Runs GEARS (Python 3.10 env) as in `run_gears.py` of Ahlmann-Eltze et al. (2025): GEARS 0.1.2, or
+for norman_from_scfoundation scFoundation's GEARS fork (0.0.2, put first on sys.path as the original)."""
 import argparse
 import json
 import os
@@ -10,6 +11,7 @@ import numpy as np
 parser = argparse.ArgumentParser()
 parser.add_argument("--work_dir", required=True)
 parser.add_argument("--gears_data", required=True)
+parser.add_argument("--flavor", default="gears_0.1.2", choices=["gears_0.1.2", "scfoundation_fork"])
 parser.add_argument("--epochs", type=int, default=20)
 parser.add_argument("--hidden_size", type=int, default=64)
 parser.add_argument("--batch_size", type=int, default=32)
@@ -18,12 +20,16 @@ parser.add_argument("--device", default="cuda")
 args = parser.parse_args()
 print(args, flush=True)
 
+import sys
 import torch
 import scanpy as sc
+if args.flavor == "scfoundation_fork":
+    sys.path.insert(0, "/opt/gears_scfoundation")
 import gears.version
 from gears import PertData, GEARS
 
-assert gears.version.__version__ == "0.1.2"
+assert gears.version.__version__ == ("0.0.2" if args.flavor == "scfoundation_fork" else "0.1.2"), gears.version.__version__
+print("GEARS", gears.version.__version__, gears.__file__, flush=True)
 np.random.seed(args.seed)
 random.seed(args.seed)
 torch.manual_seed(args.seed)
@@ -35,11 +41,18 @@ if args.device == "cuda":
 
 # GEARS reads/writes its resources in the data folder: start from the files baked into the image
 pert_data_folder = os.path.join(args.work_dir, "gears_pert_data")
-shutil.copytree(args.gears_data, pert_data_folder)
+shutil.copytree(args.gears_data, pert_data_folder, ignore=shutil.ignore_patterns("go.csv"))
 
 pert_data = PertData(pert_data_folder)
 adata = sc.read_h5ad(os.path.join(args.work_dir, "all_cells.h5ad"))
+if args.flavor == "scfoundation_fork":
+    # prepare_perturbation_data.py (norman_from_scfoundation) before new_data_process
+    adata.uns['log1p'] = {}
+    adata.uns['log1p']['base'] = None
 pert_data.new_data_process(dataset_name="all_cells", adata=adata)
+if args.flavor == "scfoundation_fork":
+    # the fork reads its GO graph from <data_path>/<dataset>/go.csv (scFoundation's go.csv)
+    os.symlink(os.path.join(args.gears_data, "go.csv"), os.path.join(pert_data_folder, "all_cells", "go.csv"))
 # as in the original, load() drops conditions with genes outside GEARS' GO graph
 pert_data = PertData(pert_data_folder)
 pert_data.load(data_path=os.path.join(pert_data_folder, "all_cells"))

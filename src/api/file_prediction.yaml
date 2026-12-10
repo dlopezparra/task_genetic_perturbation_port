@@ -1,5 +1,5 @@
 type: file
-example: "resources_test/task_genetic_perturbation_prediction/norman2019_subset/prediction.anndata.zarr"
+example: "resources_test/task_genetic_perturbation_prediction/norman_scfoundation_subset/prediction.anndata.zarr"
 label: "Prediction"
 summary: "The predicted mean expression of each held-out perturbation."
 info:

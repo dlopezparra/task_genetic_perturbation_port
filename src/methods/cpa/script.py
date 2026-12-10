@@ -11,9 +11,9 @@ import scipy.sparse as sp
 
 ## VIASH START
 par = {
-    "input_train": "resources_test/task_genetic_perturbation_prediction/norman2019_subset/train.anndata.zarr",
-    "input_test": "resources_test/task_genetic_perturbation_prediction/norman2019_subset/test.anndata.zarr",
-    "input_heldout": "resources_test/task_genetic_perturbation_prediction/norman2019_subset/heldout_cells.anndata.zarr",
+    "input_train": "resources_test/task_genetic_perturbation_prediction/norman_scfoundation_subset/train.anndata.zarr",
+    "input_test": "resources_test/task_genetic_perturbation_prediction/norman_scfoundation_subset/test.anndata.zarr",
+    "input_heldout": "resources_test/task_genetic_perturbation_prediction/norman_scfoundation_subset/heldout_cells.anndata.zarr",
     "output": "prediction.anndata.zarr",
     "max_epochs": 2000,
     "batch_size": 2048,

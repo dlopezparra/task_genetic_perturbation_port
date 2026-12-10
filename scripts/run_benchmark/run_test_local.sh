@@ -15,7 +15,7 @@ echo "Running benchmark on test data"
 echo "  Make sure to run 'scripts/project/build_all_docker_containers.sh'!"
 
 # one run per test dataset (double: Norman, single: Adamson)
-for id in norman2019_subset adamson2016_subset; do
+for id in norman_scfoundation_subset adamson2016_subset; do
   RUN_ID="testrun_$(date +%Y-%m-%d_%H-%M-%S)_${id}"
   publish_dir="temp/results/${RUN_ID}"
   res="resources_test/task_genetic_perturbation_prediction/$id"

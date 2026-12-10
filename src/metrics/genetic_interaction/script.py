@@ -6,8 +6,8 @@ import numpy as np
 
 ## VIASH START
 par = {
-    "input_solution": "resources_test/task_genetic_perturbation_prediction/norman2019_subset/solution.anndata.zarr",
-    "input_prediction": "resources_test/task_genetic_perturbation_prediction/norman2019_subset/prediction.anndata.zarr",
+    "input_solution": "resources_test/task_genetic_perturbation_prediction/norman_scfoundation_subset/solution.anndata.zarr",
+    "input_prediction": "resources_test/task_genetic_perturbation_prediction/norman_scfoundation_subset/prediction.anndata.zarr",
     "output": "score.json",
     "n_top_genes": 1000,
 }
