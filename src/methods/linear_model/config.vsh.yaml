@@ -33,6 +33,13 @@ info:
     linear_model_gears_pert_emb:
       gene_embedding: training_data
       pert_embedding: gears_go
+    # paper: K562-P for Adamson and RPE1, RPE1-P for K562 (the same cell line would leak)
+    linear_model_k562_pert_emb:
+      gene_embedding: training_data
+      pert_embedding: replogle_k562
+    linear_model_rpe1_pert_emb:
+      gene_embedding: training_data
+      pert_embedding: replogle_rpe1
 arguments:
   - name: --pca_dim
     type: integer
@@ -49,16 +56,22 @@ arguments:
     description: "Gene embedding G: PCA scores of the training pseudobulks, or standard normal random values (`lpm_randomGeneEmb`)."
   - name: --pert_embedding
     type: string
-    choices: [training_data, random, gears_go]
+    choices: [training_data, random, gears_go, replogle_k562, replogle_rpe1]
     default: training_data
     description: |
       Perturbation embedding: the target gene's PCA score (ctrl = 0); a standard normal random
       vector per condition (`lpm_randomPertEmb`); or the 2-dimensional spectral embedding of
-      GEARS' GO graph (`lpm_gearsPertEmb`, ctrl = 0).
+      GEARS' GO graph (`lpm_gearsPertEmb`, ctrl = 0); or the 10 PCA scores of the condition
+      pseudobulks of Replogle et al. 2022 K562 / RPE1 essential screens (`lpm_k562PertEmb`,
+      `lpm_rpe1PertEmb`; ctrl = its own score in that PCA, as in the original).
   - name: --gears_go_embedding
     type: string
     default: /opt/gears_go_embedding.tsv
     description: Path inside the image of the TSV (genes x dimensions) with the GEARS GO embedding.
+  - name: --replogle_embedding_dir
+    type: string
+    default: /opt
+    description: Directory inside the image with `replogle_{k562,rpe1}_pert_embedding.tsv` (conditions x 10).
   - name: --seed
     type: integer
     default: 1
@@ -95,6 +108,34 @@ engines:
             pd.DataFrame(X, index=genes, columns=['dim1', 'dim2']).to_csv('/opt/gears_go_embedding.tsv', sep=chr(9));
             print('GEARS GO embedding', X.shape, vals[order])" &&
             cd / && rm -rf /tmp/go
+      # Replogle perturbation embeddings (`extract_pert_embedding_pca.R`): GEARS'
+      # replogle_{k562,rpe1}_essential perturb_processed.h5ad (Harvard Dataverse 7458695 / 7458694),
+      # pseudobulk (mean of X) per condition incl. ctrl, prcomp_irlba(t(pseudobulk), n = 10)
+      # (centered, not scaled; exact SVD here), scores per condition with "+ctrl" removed.
+      - type: docker
+        run:
+          - mkdir -p /tmp/rep && cd /tmp/rep &&
+            for x in k562:7458695 rpe1:7458694; do
+            name=${x%%:*}; id=${x##*:};
+            curl -sSfL -A curl/8.5.0 -o rep.zip https://dataverse.harvard.edu/api/access/datafile/$id &&
+            python -c "import zipfile; z = zipfile.ZipFile('rep.zip'); f = [n for n in z.namelist() if n.endswith('perturb_processed.h5ad')][0]; open('pp.h5ad', 'wb').write(z.read(f)); print(f)" &&
+            rm rep.zip &&
+            python -c "import sys, numpy as np, pandas as pd, anndata as ad, scipy.sparse as sp;
+            a = ad.read_h5ad('pp.h5ad');
+            cond = a.obs['condition'].astype(str).to_numpy();
+            conds = np.unique(cond);
+            X = sp.csr_matrix(a.X);
+            ind = sp.csr_matrix((np.ones(len(cond)), (np.searchsorted(conds, cond), np.arange(len(cond)))), shape=(len(conds), len(cond)));
+            pb = np.asarray((ind @ X).todense()) / np.asarray(ind.sum(axis=1));
+            pc = pb - pb.mean(axis=0, keepdims=True);
+            U, S, Vt = np.linalg.svd(pc, full_matrices=False);
+            scores = U[:, :10] * S[:10];
+            names = [c.replace('+ctrl', '') for c in conds];
+            assert len(set(names)) == len(names) and 'ctrl' in names;
+            pd.DataFrame(scores, index=names, columns=['PC%d' % (i + 1) for i in range(10)]).to_csv('/opt/replogle_$name'+'_pert_embedding.tsv', sep=chr(9));
+            print('$name', a.shape, scores.shape)" &&
+            rm pp.h5ad; done &&
+            cd / && rm -rf /tmp/rep
 runners:
   - type: executable
   - type: nextflow

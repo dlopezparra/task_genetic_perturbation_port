@@ -38,20 +38,22 @@ pert_data_folder = os.path.join(args.work_dir, "gears_pert_data")
 shutil.copytree(args.gears_data, pert_data_folder)
 
 pert_data = PertData(pert_data_folder)
-adata = sc.read_h5ad(os.path.join(args.work_dir, "train.h5ad"))
-pert_data.new_data_process(dataset_name="train", adata=adata)
+adata = sc.read_h5ad(os.path.join(args.work_dir, "all_cells.h5ad"))
+pert_data.new_data_process(dataset_name="all_cells", adata=adata)
 # as in the original, load() drops conditions with genes outside GEARS' GO graph
 pert_data = PertData(pert_data_folder)
-pert_data.load(data_path=os.path.join(pert_data_folder, "train"))
+pert_data.load(data_path=os.path.join(pert_data_folder, "all_cells"))
 
 with open(os.path.join(args.work_dir, "set2conditions.json")) as f:
     set2conditions = json.load(f)
+# port: conditions with a gene outside the GO graph were dropped by load(); the original split
+# files only contained loadable conditions
 present = set(pert_data.adata.obs["condition"].unique())
 set2conditions = {k: [c for c in v if c in present] for k, v in set2conditions.items()}
 print({k: len(v) for k, v in set2conditions.items()}, flush=True)
 
 pert_data.set2conditions = set2conditions
-pert_data.split = "no_test"  # original: "custom" with test = held-out perturbations (not available here)
+pert_data.split = "custom"
 pert_data.subgroup = None
 pert_data.seed = 1
 pert_data.train_gene_set_size = 0.75

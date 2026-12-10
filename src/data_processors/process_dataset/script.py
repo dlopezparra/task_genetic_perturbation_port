@@ -1,3 +1,7 @@
+import os
+import subprocess
+import tempfile
+
 import anndata as ad
 import numpy as np
 import pandas as pd
@@ -8,10 +12,13 @@ par = {
     "input": "resources_test/common/norman2019_subset/dataset.anndata.zarr",
     "split": "auto",
     "seed": 1,
+    "n_top_genes": 1000,
     "output_train": "train.anndata.zarr",
     "output_test": "test.anndata.zarr",
     "output_solution": "solution.anndata.zarr",
+    "output_heldout": "heldout_cells.anndata.zarr",
 }
+meta = {"resources_dir": "src/data_processors/process_dataset"}
 ## VIASH END
 
 
@@ -147,6 +154,16 @@ train = ad.AnnData(
 )
 train.obs["perturbation"] = train.obs["perturbation"].astype(str).astype("category")
 
+print(">> Held-out cells (only for methods that used them in the original)", flush=True)
+is_heldout = np.isin(cell_split, ["test", "val"])
+heldout_cells = ad.AnnData(
+    obs=adata.obs.loc[is_heldout, ["perturbation"]].assign(split=cell_split[is_heldout]),
+    var=adata.var[["feature_name"]].copy(),
+    layers={k: adata.layers[k][is_heldout] for k in ["normalized", "counts"] if k in adata.layers},
+    uns=uns_short,
+)
+heldout_cells.obs["perturbation"] = heldout_cells.obs["perturbation"].astype(str).astype("category")
+
 print(">> Test and solution (pseudobulk of held-out perturbations)", flush=True)
 X = sp.csr_matrix(adata.layers["normalized"])
 heldout = sorted(p for p, s in split_of.items() if s in ("test", "val") and p in set(pert))
@@ -156,6 +173,50 @@ for p in heldout:
     means.append(np.asarray(X[idx].mean(axis=0, dtype=np.float64)).ravel())
     n_cells.append(len(idx))
 control_mean = np.asarray(X[np.where(adata.obs["is_control"].to_numpy())[0]].mean(axis=0, dtype=np.float64)).ravel()
+
+# --- genetic interactions (double perturbation data; double_perturbation_analysis.Rmd) ---
+interaction_layers, interaction_uns = {}, {}
+if is_double.any():
+    print(">> Genetic interaction ground truth", flush=True)
+
+    def cond_mean(p):
+        return np.asarray(X[np.where(pert == p)[0]].mean(axis=0, dtype=np.float64)).ravel()
+
+    singles = {p: cond_mean(p) for p in set(pert) if p != "ctrl" and "+" not in p}
+    doubles_all = sorted(p for p in set(pert) if "+" in p)
+
+    def additive(p):
+        a, b = p.split("+")
+        if a in singles and b in singles:
+            return singles[a] + singles[b] - control_mean
+        return None
+
+    # thresholds from all doubles of the dataset (ground truth of all conditions), top genes by control mean
+    top = np.argsort(-control_mean, kind="stable")[: min(par["n_top_genes"], len(control_mean))]
+    errors = []
+    for p in doubles_all:
+        add = additive(p)
+        if add is not None:
+            errors.append((cond_mean(p) - add)[top])
+    errors = np.concatenate(errors)
+    tmp = tempfile.mkdtemp()
+    np.savetxt(os.path.join(tmp, "errors.txt"), errors, fmt="%.17g")
+    subprocess.run(["Rscript", os.path.join(meta["resources_dir"], "locfdr_thresholds.R"),
+                    os.path.join(tmp, "errors.txt"), os.path.join(tmp, "thresholds.txt")], check=True)
+    lower, upper = np.loadtxt(os.path.join(tmp, "thresholds.txt"))
+    print(f"   {len(errors)} gene x double values; thresholds computed", flush=True)
+
+    add_mat = np.full((len(heldout), len(control_mean)), np.nan)
+    for i, p in enumerate(heldout):
+        if "+" in p:
+            add = additive(p)
+            if add is not None:
+                add_mat[i] = add
+    obs_minus_add = np.vstack(means) - add_mat
+    with np.errstate(invalid="ignore"):
+        is_inter = (obs_minus_add > upper) | (obs_minus_add < lower)
+    interaction_layers = {"additive_expectation": add_mat, "is_interaction": is_inter}
+    interaction_uns = {"interaction_thresholds": np.array([lower, upper])}
 
 obs_names = pd.Index(heldout, name=None)
 test = ad.AnnData(
@@ -171,12 +232,13 @@ solution = ad.AnnData(
         "n_cells": np.array(n_cells, dtype=np.int64),
     }, index=obs_names),
     var=adata.var[["feature_name"]].assign(control_mean=control_mean),
-    layers={"mean_expression": np.vstack(means)},
-    uns=solution_uns,
+    layers={"mean_expression": np.vstack(means), **interaction_layers},
+    uns={**solution_uns, **interaction_uns},
 )
 
 print(">> Writing", flush=True)
-print(train, test, solution, sep="\n")
+print(train, test, solution, heldout_cells, sep="\n")
 train.write_zarr(par["output_train"])
 test.write_zarr(par["output_test"])
 solution.write_zarr(par["output_solution"])
+heldout_cells.write_zarr(par["output_heldout"])

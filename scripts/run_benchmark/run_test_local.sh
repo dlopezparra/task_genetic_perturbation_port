@@ -31,6 +31,7 @@ for id in norman2019_subset adamson2016_subset; do
     --input_train "$res/train.anndata.zarr" \
     --input_test "$res/test.anndata.zarr" \
     --input_solution "$res/solution.anndata.zarr" \
+    --input_heldout "$res/heldout_cells.anndata.zarr" \
     --output_state state.yaml \
     --publish_dir "$publish_dir"
 done

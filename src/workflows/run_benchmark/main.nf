@@ -20,7 +20,8 @@ methods = [
 
 // construct list of metrics
 metrics = [
-  perturbation_effect
+  perturbation_effect,
+  genetic_interaction
 ]
 
 // the file names of the outputs that can be stored with --store_steps
@@ -95,7 +96,8 @@ def attemptedRuns(ch, String step, List components, Closure filter, Closure run_
           dataset_artifacts: [
             train: laminUri(state.input_train),
             test: laminUri(state.input_test),
-            solution: laminUri(state.input_solution)
+            solution: laminUri(state.input_solution),
+            heldout: laminUri(state.input_heldout)
           ]
         ]
         [new_id, [run: run]]
@@ -178,6 +180,10 @@ workflow run_wf {
         ]
         if (comp.config.info.type == "control_method") {
           new_args.input_solution = state.input_solution
+        }
+        // held-out cells only for the methods that used them in the original benchmark
+        if (comp.config.info.uses_heldout_cells) {
+          new_args.input_heldout = state.input_heldout
         }
         new_args + (state.paramset ?: [:])
       },

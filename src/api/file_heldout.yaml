@@ -1,0 +1,45 @@
+type: file
+example: "resources_test/task_genetic_perturbation_prediction/norman2019_subset/heldout_cells.anndata.zarr"
+label: "Held-out cells"
+summary: "Cells of the held-out (evaluated) perturbations, for the methods that used them in the original benchmark."
+description: |
+  CAUTION: these are the cells of the perturbations the methods are evaluated on. They are
+  provided only to reproduce the original benchmark (Ahlmann-Eltze et al. 2025), where some
+  models used them: GEARS, scGPT and scFoundation for model selection (`val` split), CPA for early
+  stopping (`test` split), UCE and scBERT for their in-silico perturbation. Methods that did not use
+  them in the original must not read this file.
+info:
+  format:
+    type: anndata_zarr
+    layers:
+      - type: integer
+        name: counts
+        description: Raw counts (if available in the source).
+        required: false
+      - type: double
+        name: normalized
+        description: Log-normalized expression.
+        required: true
+    obs:
+      - type: string
+        name: perturbation
+        description: "Target gene, or sorted target genes joined by `+`."
+        required: true
+      - type: string
+        name: split
+        description: "Split of the original benchmark (`test` or `val`)."
+        required: true
+    var:
+      - type: string
+        name: feature_name
+        description: Gene symbol.
+        required: true
+    uns:
+      - type: string
+        name: dataset_id
+        description: "A unique identifier for the dataset"
+        required: true
+      - type: string
+        name: normalization_id
+        description: "Which normalization was used"
+        required: true

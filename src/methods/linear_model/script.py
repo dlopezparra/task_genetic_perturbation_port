@@ -14,6 +14,7 @@ par = {
     "pert_embedding": "training_data",
     "seed": 1,
     "gears_go_embedding": "/opt/gears_go_embedding.tsv",
+    "replogle_embedding_dir": "/opt",
 }
 meta = {"name": "linear_model", "resources_dir": "src/helper_functions"}
 ## VIASH END
@@ -65,6 +66,15 @@ elif par["pert_embedding"] == "gears_go":
     go = pd.read_csv(par["gears_go_embedding"], sep="\t", index_col=0)
     pert_emb = {str(g): row.to_numpy(dtype=np.float64) for g, row in go.iterrows()}
     pert_emb["ctrl"] = np.zeros(go.shape[1])
+elif par["pert_embedding"] in ("replogle_k562", "replogle_rpe1"):
+    # PCA scores of the other dataset's condition pseudobulks, computed at image build time;
+    # ctrl keeps its own score (the original only appends ctrl = 0 if the embedding has none)
+    import os
+    import pandas as pd
+    cell_line = par["pert_embedding"].split("_")[1]
+    rep = pd.read_csv(os.path.join(par["replogle_embedding_dir"], f"replogle_{cell_line}_pert_embedding.tsv"),
+                      sep="\t", index_col=0)
+    pert_emb = {str(g): row.to_numpy(dtype=np.float64) for g, row in rep.iterrows()}
 elif par["pert_embedding"] == "random":
     # one random vector per condition (ctrl included), as rnorm(ncol(psce) * pca_dim)
     all_conds = sorted(set(names) | set(test_perts))

@@ -1,0 +1,69 @@
+__merge__: ../../api/comp_metric.yaml
+name: genetic_interaction
+label: Genetic interaction
+summary: "How well the predicted deviation from the additive expectation ranks the true genetic interactions of held-out double perturbations."
+description: |
+  The genetic interaction analysis of Ahlmann-Eltze et al. (2025) (notebook
+  `double_perturbation_analysis.Rmd`). Ground truth (computed by the processor): for each double
+  perturbation AB and gene, the observed minus the additive expectation mean(A) + mean(B) - control
+  mean; a gene x double pair is a genetic interaction if this deviation lies outside thresholds
+  estimated with locfdr (nulltype 1, local FDR closest to 0.05) from all doubles of the dataset.
+  Evaluated on the held-out (test and val) doubles and the 1000 genes with the highest control mean.
+  The gene x double pairs are ranked by the absolute predicted deviation from the additive
+  expectation |prediction - additive expectation|, pooled over the doubles. From this ranking:
+  AUPRC and AUROC (trapezoid rule as in the original), and the area under the TPR versus false
+  discovery proportion curve (the curve the paper shows; the area is the port's summary of it:
+  mean TPR on 101 FDP values from 0 to 1). Only defined for double perturbation data: on single
+  perturbation datasets all values are null.
+info:
+  metrics:
+    - name: interaction_auprc
+      label: Interaction AUPRC
+      summary: "Area under the precision-recall curve for detecting genetic interactions from the predicted deviation from additivity."
+      description: |
+        Gene x double pairs ranked by |prediction - additive expectation|; area under the
+        precision-recall curve (trapezoid rule).
+      references:
+        doi: 10.1038/s41592-025-02772-6
+      min: 0
+      max: 1
+      maximize: true
+    - name: interaction_auroc
+      label: Interaction AUROC
+      summary: "Area under the ROC curve for detecting genetic interactions from the predicted deviation from additivity."
+      description: |
+        Gene x double pairs ranked by |prediction - additive expectation|; area under the
+        recall versus false positive rate curve (trapezoid rule).
+      references:
+        doi: 10.1038/s41592-025-02772-6
+      min: 0
+      max: 1
+      maximize: true
+    - name: interaction_tpr_fdp_auc
+      label: Interaction TPR-FDP area
+      summary: "Area under the true positive rate versus false discovery proportion curve for detecting genetic interactions."
+      description: |
+        Gene x double pairs ranked by |prediction - additive expectation|; TPR (made monotone in
+        the FDP as in the original) interpolated on 101 FDP values from 0 to 1 and averaged.
+        Port summary of the curve shown in the paper.
+      references:
+        doi: 10.1038/s41592-025-02772-6
+      min: 0
+      max: 1
+      maximize: true
+arguments:
+  - name: --n_top_genes
+    type: integer
+    default: 1000
+    description: Number of genes with the highest control mean expression to evaluate on.
+resources:
+  - type: python_script
+    path: script.py
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

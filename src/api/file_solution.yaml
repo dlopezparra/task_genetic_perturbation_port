@@ -10,6 +10,14 @@ info:
         name: mean_expression
         description: Mean of the log-normalized expression over the cells of the perturbation (pseudobulk).
         required: true
+      - type: double
+        name: additive_expectation
+        description: "Double perturbation data only: mean(A) + mean(B) - control mean of the single perturbations of each held-out double (NaN for singles)."
+        required: false
+      - type: boolean
+        name: is_interaction
+        description: "Double perturbation data only: genetic interaction, i.e. observed minus additive expectation outside the locfdr thresholds (False for singles)."
+        required: false
     obs:
       - type: string
         name: perturbation
@@ -66,3 +74,8 @@ info:
         name: normalization_id
         description: "Which normalization was used"
         required: true
+      - type: double
+        name: interaction_thresholds
+        description: "Double perturbation data only: lower and upper threshold of observed minus additive expectation (locfdr, FDR closest to 0.05)."
+        multiple: true
+        required: false

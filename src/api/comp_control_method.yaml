@@ -24,6 +24,11 @@ arguments:
     __merge__: file_solution.yaml
     direction: input
     required: true
+  - name: --input_heldout
+    __merge__: file_heldout.yaml
+    required: false
+    direction: input
+    description: "Only for methods that used held-out cells in the original benchmark (see the file description)."
   - name: --output
     __merge__: file_prediction.yaml
     required: true

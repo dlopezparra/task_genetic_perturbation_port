@@ -8,10 +8,12 @@ description: |
   combinatorial perturbations. Run as in Ahlmann-Eltze et al. (2025) (`run_gears.py`): GEARS 0.1.2,
   hidden size 64, batch size 32, 20 epochs, best epoch chosen on a validation set.
 
-  Port: GEARS gets only the training perturbations; its validation set is a random 10 % of them
-  (doubles if the training data has doubles, else singles), not held-out perturbations as in the
-  original. Held-out perturbations with a gene outside GEARS' GO graph cannot be predicted by
-  GEARS; their prediction is the control mean (no change).
+  CAUTION, as in the original: GEARS gets the cells of the held-out perturbations
+  (`--input_heldout`). They enter its data processing (DE genes), the `val` perturbations are its
+  validation set (best epoch), and GEARS evaluates the `test` perturbations after training. Both
+  `val` and `test` perturbations are scored, so the model selection uses evaluated perturbations.
+  Kept to reproduce the paper. Held-out perturbations with a gene outside GEARS' GO graph cannot
+  be predicted by GEARS; their prediction is the control mean (no change).
 references:
   doi:
     - 10.1038/s41587-023-01905-6
@@ -20,6 +22,8 @@ links:
   documentation: https://gears.readthedocs.io
 info:
   preferred_normalization: log_cp10k
+  # the run_benchmark workflow passes --input_heldout only to components with this flag
+  uses_heldout_cells: true
 arguments:
   - name: --epochs
     type: integer
@@ -30,10 +34,6 @@ arguments:
   - name: --batch_size
     type: integer
     default: 32
-  - name: --val_fraction
-    type: double
-    default: 0.1
-    description: Fraction of the training perturbations used as GEARS' validation set.
   - name: --seed
     type: integer
     default: 1

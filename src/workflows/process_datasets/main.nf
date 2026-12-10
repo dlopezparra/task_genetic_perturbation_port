@@ -43,12 +43,13 @@ workflow run_wf {
       toState: [
         output_train: "output_train",
         output_test: "output_test",
-        output_solution: "output_solution"
+        output_solution: "output_solution",
+        output_heldout: "output_heldout"
       ]
     )
 
     // only output the files for which an output file was specified
-    | setState(["output_train", "output_test", "output_solution"])
+    | setState(["output_train", "output_test", "output_solution", "output_heldout"])
 
   emit:
   output_ch

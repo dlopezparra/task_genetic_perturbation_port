@@ -23,6 +23,10 @@ arguments:
     __merge__: file_solution.yaml
     direction: output
     required: true
+  - name: "--output_heldout"
+    __merge__: file_heldout.yaml
+    direction: output
+    required: true
 test_resources:
   - path: /resources_test/common/norman2019_subset
     dest: resources_test/common/norman2019_subset

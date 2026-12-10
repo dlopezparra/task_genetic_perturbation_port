@@ -19,6 +19,11 @@ argument_groups:
         type: file
         direction: input
         required: true
+      - name: "--input_heldout"
+        __merge__: /src/api/file_heldout.yaml
+        type: file
+        direction: input
+        required: true
   - name: Outputs
     description: |
       Next to the results, a `report/` directory is published with the results processed
@@ -147,6 +152,7 @@ dependencies:
   - name: methods/linear_model
   - name: methods/gears
   - name: metrics/perturbation_effect
+  - name: metrics/genetic_interaction
 
 runners:
   - type: nextflow

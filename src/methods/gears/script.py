@@ -13,11 +13,11 @@ import scipy.sparse as sp
 par = {
     "input_train": "resources_test/task_genetic_perturbation_prediction/norman2019_subset/train.anndata.zarr",
     "input_test": "resources_test/task_genetic_perturbation_prediction/norman2019_subset/test.anndata.zarr",
+    "input_heldout": "resources_test/task_genetic_perturbation_prediction/norman2019_subset/heldout_cells.anndata.zarr",
     "output": "prediction.anndata.zarr",
     "epochs": 20,
     "hidden_size": 64,
     "batch_size": 32,
-    "val_fraction": 0.1,
     "seed": 1,
     "device": "cuda",
 }
@@ -31,25 +31,27 @@ print(">> Load data", flush=True)
 train = ad.read_zarr(par["input_train"])
 test = ad.read_zarr(par["input_test"])
 assert (train.var_names == test.var_names).all()
+# CAUTION (as in the original run_gears.py; DEVIATIONS A13): GEARS sees the cells of the held-out
+# perturbations. They define its validation set (best epoch chosen on the `val` perturbations,
+# which are also evaluated) and enter its data processing (DE genes for the loss).
+assert par.get("input_heldout"), "GEARS is run as in the original and needs --input_heldout"
+heldout = ad.read_zarr(par["input_heldout"])
+assert (heldout.var_names == train.var_names).all()
 
 
 def to_gears(p):
     return p if p == "ctrl" or "+" in p else p + "+ctrl"
 
 
-# --- GEARS validation set from the training perturbations (port; see DEVIATIONS) ---
-pert = train.obs["perturbation"].astype(str).to_numpy()
-train_perts = sorted(set(pert) - {"ctrl"})
-doubles = [p for p in train_perts if "+" in p]
-pool = doubles if doubles else train_perts
-rng = np.random.default_rng(par["seed"])
-n_val = max(1, int(round(len(pool) * par["val_fraction"])))
-val = sorted(rng.choice(pool, n_val, replace=False).tolist())
+# --- GEARS split as in the original: train = training perturbations + ctrl, val / test = held-out ---
+train_perts = sorted(set(train.obs["perturbation"].astype(str)) - {"ctrl"})
+ho_split = heldout.obs[["perturbation", "split"]].astype(str).drop_duplicates()
 set2conditions = {
-    "train": [to_gears(p) for p in train_perts if p not in val] + ["ctrl"],
-    "val": [to_gears(p) for p in val],
+    "train": [to_gears(p) for p in train_perts] + ["ctrl"],
+    "test": [to_gears(p) for p in sorted(ho_split.loc[ho_split["split"] == "test", "perturbation"])],
+    "val": [to_gears(p) for p in sorted(ho_split.loc[ho_split["split"] == "val", "perturbation"])],
 }
-print(f">> GEARS split: {len(set2conditions['train'])} train, {len(set2conditions['val'])} val conditions", flush=True)
+print(">> GEARS split:", {k: len(v) for k, v in set2conditions.items()}, flush=True)
 
 # --- GEARS input: log-normalized expression with GEARS obs/var names ---
 work = tempfile.mkdtemp(dir=meta.get("temp_dir") or None)
@@ -58,18 +60,21 @@ def obj(values):
     return pd.Index(np.array([str(v) for v in values], dtype=object), dtype=object)
 
 
+# all cells of the dataset (training + held-out), as the original loads the full dataset
+pert = np.concatenate([train.obs["perturbation"].astype(str).to_numpy(),
+                       heldout.obs["perturbation"].astype(str).to_numpy()])
 conditions = obj(to_gears(p) for p in pert)
 gears_adata = ad.AnnData(
-    X=sp.csr_matrix(train.layers["normalized"], dtype=np.float32),
+    X=sp.vstack([sp.csr_matrix(train.layers["normalized"]), sp.csr_matrix(heldout.layers["normalized"])]).astype(np.float32).tocsr(),
     obs=pd.DataFrame({
         "condition": pd.Categorical(conditions, categories=obj(sorted(set(conditions)))),
-        "cell_type": pd.Categorical(obj(["cell"] * train.n_obs), categories=obj(["cell"])),
-    }, index=obj(train.obs_names)),
+        "cell_type": pd.Categorical(obj(["cell"] * len(pert)), categories=obj(["cell"])),
+    }, index=obj(list(train.obs_names) + list(heldout.obs_names))),
     var=pd.DataFrame({"gene_name": np.array(obj(train.var["feature_name"]), dtype=object)},
                      index=obj(train.var_names)),
 )
 with ad.settings.override(allow_write_nullable_strings=False):
-    gears_adata.write_h5ad(os.path.join(work, "train.h5ad"))
+    gears_adata.write_h5ad(os.path.join(work, "all_cells.h5ad"))
 with open(os.path.join(work, "set2conditions.json"), "w") as f:
     json.dump(set2conditions, f)
 test_perts = test.obs["perturbation"].astype(str).tolist()

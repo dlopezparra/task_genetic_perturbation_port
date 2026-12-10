@@ -1,6 +1,6 @@
 """Pre-run structure check of a dataset and its processed files (structure only, no GT values).
 
-usage: python -u scripts/check/check_dataset.py <dataset.zarr> [<train.zarr> <test.zarr> <solution.zarr>]
+usage: python -u scripts/check/check_dataset.py <dataset.zarr> [<train.zarr> <test.zarr> <solution.zarr> [<heldout_cells.zarr>]]
 Exit code 1 on any FAIL.
 """
 import sys
@@ -45,7 +45,7 @@ check(g, n_meas == len(targets), f"{n_meas}/{len(targets)} target genes measured
 g = "metrics/perturbation_effect"
 check(g, ds.n_vars >= 1000, f"n genes {ds.n_vars} >= 1000 (top control-expressed genes)")
 
-if len(sys.argv) == 5:
+if len(sys.argv) >= 5:
     tr, te, so = (ad.read_zarr(p) for p in sys.argv[2:5])
     tr_p = set(tr.obs["perturbation"].astype(str))
     te_p = list(te.obs["perturbation"].astype(str))
@@ -65,6 +65,31 @@ if len(sys.argv) == 5:
     held_double = [p for p in te_p if "+" in p]
     covered = sum(all(x in tr_p for x in p.split("+")) for p in held_double)
     check(g, covered == len(held_double), f"{covered}/{len(held_double)} held-out doubles have both singles in train", warn=True)
+
+    g = "metrics/genetic_interaction"
+    if n_double:
+        for k in ["additive_expectation", "is_interaction"]:
+            check(g, k in so.layers, f"solution layers['{k}'] present (double data)")
+        thr = np.asarray(so.uns.get("interaction_thresholds", [np.nan, np.nan]))
+        check(g, thr.shape == (2,) and thr[0] < 0 < thr[1], f"locfdr thresholds lower < 0 < upper ({thr})")
+        if "is_interaction" in so.layers:
+            dbl = np.array(["+" in p for p in te_p])
+            add = so.layers["additive_expectation"]
+            check(g, np.isfinite(add[dbl]).all() and np.isnan(add[~dbl]).all(), "additive expectation finite for doubles, NaN for singles")
+            top = np.argsort(-so.var["control_mean"].to_numpy(), kind="stable")[:1000]
+            frac = so.layers["is_interaction"][dbl][:, top].mean() if dbl.any() else np.nan
+            check(g, 0 < frac < 0.5, f"fraction interacting gene x double (top 1000 genes) {frac:.3f} in (0, 0.5)", warn=True)
+    else:
+        check(g, "is_interaction" not in so.layers, "no interaction layers for single-perturbation data")
+
+if len(sys.argv) == 6:
+    ho = ad.read_zarr(sys.argv[5])
+    g = "methods/gears (heldout cells, original setup)"
+    ho_p = ho.obs["perturbation"].astype(str).to_numpy()
+    check(g, set(ho_p) == set(te_p), "held-out cells cover exactly the held-out perturbations")
+    check(g, all(so.obs["split"].astype(str)[p] == s for p, s in zip(ho_p, ho.obs["split"].astype(str))), "held-out cell split matches solution split")
+    check(g, ho.n_obs == int(so.obs["n_cells"].sum()), f"held-out cells {ho.n_obs} == sum of solution n_cells")
+    check(g, (ho.var_names == ds.var_names).all(), "same genes as dataset")
 
 print("RESULT:", "FAIL" if fails else "OK", flush=True)
 sys.exit(1 if fails else 0)

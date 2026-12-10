@@ -31,12 +31,13 @@ make_subset() {
   viash run src/data_processors/process_dataset/config.vsh.yaml -- \
     --input "$common/dataset.anndata.zarr" --seed 1 \
     --output_train "$out/train.anndata.zarr" --output_test "$out/test.anndata.zarr" \
-    --output_solution "$out/solution.anndata.zarr"
+    --output_solution "$out/solution.anndata.zarr" --output_heldout "$out/heldout_cells.anndata.zarr"
 
   # structure check inside the component image; gate on its exit code
   docker run --rm -v "$REPO_ROOT":/w -w /w openproblems/base_python:1 \
     python -u scripts/check/check_dataset.py "$common/dataset.anndata.zarr" \
-      "$out/train.anndata.zarr" "$out/test.anndata.zarr" "$out/solution.anndata.zarr"
+      "$out/train.anndata.zarr" "$out/test.anndata.zarr" "$out/solution.anndata.zarr" \
+      "$out/heldout_cells.anndata.zarr"
 
   viash run src/methods/linear_model/config.vsh.yaml -- \
     --input_train "$out/train.anndata.zarr" --input_test "$out/test.anndata.zarr" \

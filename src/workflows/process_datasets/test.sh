@@ -30,5 +30,6 @@ nextflow run . \
   --output_train '$id/train.anndata.zarr' \
   --output_test '$id/test.anndata.zarr' \
   --output_solution '$id/solution.anndata.zarr' \
+  --output_heldout '$id/heldout_cells.anndata.zarr' \
   --publish_dir "$OUTPUT_DIR" \
   --output_state '$id/state.yaml'

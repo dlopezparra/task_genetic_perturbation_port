@@ -22,6 +22,10 @@ argument_groups:
         __merge__: /src/api/file_solution.yaml
         required: true
         direction: output
+      - name: "--output_heldout"
+        __merge__: /src/api/file_heldout.yaml
+        required: true
+        direction: output
 
 resources:
   - type: nextflow_script
