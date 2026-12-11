@@ -6,7 +6,6 @@ import numpy as np
 par = {
     "input_train": "resources_test/task_genetic_perturbation_prediction/norman_scfoundation_subset/train.anndata.zarr",
     "input_test": "resources_test/task_genetic_perturbation_prediction/norman_scfoundation_subset/test.anndata.zarr",
-    "input_solution": "resources_test/task_genetic_perturbation_prediction/norman_scfoundation_subset/solution.anndata.zarr",
     "output": "prediction.anndata.zarr",
     "pca_dim": 10,
     "ridge_penalty": 0.1,
