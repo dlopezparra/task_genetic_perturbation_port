@@ -48,14 +48,16 @@ n_undefined = int(np.isnan(pearson_delta).sum())
 if n_undefined:
     print(f">> Pearson delta undefined for {n_undefined} perturbations (constant predicted change): set to 0", flush=True)
 pearson_delta = np.nan_to_num(pearson_delta, nan=0.0)
+# the original's `r2` = cor(pred, obs) on the raw mean expression; same 0 convention if undefined
+pearson_raw = np.nan_to_num(np.array([pearson(p, o) for p, o in zip(pred, obs)]), nan=0.0)
 
-values = [float(np.mean(l2)), float(np.mean(pearson_delta))]
+values = [float(np.mean(l2)), float(np.mean(pearson_delta)), float(np.mean(pearson_raw))]
 values = [v if math.isfinite(v) else None for v in values]  # never write NaN/Infinity
 output = {
     "dataset_id": solution.uns["dataset_id"],
     "normalization_id": solution.uns["normalization_id"],
     "method_id": prediction.uns["method_id"],
-    "metric_ids": ["l2", "pearson_delta"],
+    "metric_ids": ["l2", "pearson_delta", "pearson"],
     "metric_values": values,
 }
 print(output, flush=True)

@@ -1,0 +1,6 @@
+# Python packages for scripts/smoke_test.py (same anndata as openproblems/base_python:1 / base_r:1).
+anndata==0.13.5
+numpy==2.5.5
+pandas==3.1.2
+scipy==1.18.1
+zarr==3.4.2

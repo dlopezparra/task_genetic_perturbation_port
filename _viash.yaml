@@ -15,16 +15,36 @@ label: Genetic perturbation prediction
 summary: Predict the mean expression profile of cells after an unseen single or double genetic perturbation.
 description: |
   Perturb-seq experiments measure the transcriptome of single cells after a genetic
-  perturbation (CRISPR knockdown/knockout or activation of one or two genes). Methods are
-  trained on the cells of a subset of the perturbations (plus unperturbed control cells)
-  and predict the mean log-normalized expression profile of perturbations they have not
-  seen: unseen double perturbations whose single perturbations were seen, or unseen single
-  perturbations.
+  perturbation (CRISPR interference or activation of one or two genes). Methods are trained on
+  the cells of a subset of the perturbations (plus unperturbed control cells) and predict the
+  mean log-normalized expression profile of perturbations they have not seen: unseen double
+  perturbations whose single perturbations were seen, or unseen single perturbations.
 
-  Predictions are compared with the observed mean expression of each held-out perturbation
-  on the 1000 genes most expressed in control cells: the L2 distance, and the Pearson
-  correlation of the predicted and observed change relative to the control mean (Pearson
-  delta). Ported from Ahlmann-Eltze, Huber and Anders (2025), Nature Methods.
+  The task ports the benchmark of Ahlmann-Eltze, Huber and Anders (2025, Nature Methods), which
+  compared deep-learning perturbation models (GEARS, scGPT, scFoundation, UCE, scBERT, Geneformer,
+  CPA) with deliberately simple baselines: no change, the additive model (control plus the sum of
+  the two single-perturbation effects), the training mean, and a linear model on PCA embeddings.
+  As a living benchmark, new perturbation predictors and foundation models are scored against
+  the same baselines, on the same splits and metrics.
+
+  | | |
+  |---|---|
+  | **Datasets** | Double: Norman et al. 2019 (K562 CRISPRa) as processed by scFoundation's GEARS fork (`norman_from_scfoundation`). Single: Adamson et al. 2016, Replogle et al. 2022 (K562, RPE1 essential), as processed by GEARS. GEARS' GO filter is applied before the split, as in the original. |
+  | **Input** | Single cells of the training perturbations and all control cells (log-normalized, raw counts where available); the names of the held-out perturbations. |
+  | **Output** | Predicted mean expression of every held-out perturbation (all genes). |
+  | **Split (double)** | The original's seeded split (`prepare_perturbation_data.py`): all singles and a random half of the doubles train; the other doubles are held out (`test` and `val`). Seeds 1 to 5. |
+  | **Split (single)** | GEARS `simulation` split: the perturbations of 25 % of the target genes form `test`, those of 10 % of the remaining genes `val`; both are held out. Seeds 1 and 2. |
+  | **Evaluation** | All held-out perturbations (`test` and `val`, as the original's analysis notebooks), on the 1000 genes most expressed in control cells. |
+  | **Metrics** | L2 distance (main metric), Pearson delta (correlation of predicted and observed change from control), Pearson on raw expression (reference only; inflated by the shared baseline profile), and for double data the genetic-interaction AUPRC / AUROC / TPR-vs-FDP area (interactions called with `locfdr` as in the paper). |
+
+  Some deep-learning methods used the cells of the evaluated perturbations in the original
+  benchmark (model selection on `val`, early stopping, in-silico perturbation with observed
+  values). They get them here too, through an optional input that only these methods declare,
+  so their scores reproduce the paper; these uses are flagged in `DEVIATIONS.md`, which lists
+  every difference from the original benchmark.
+
+  Quick check without Docker, Viash or downloads (synthetic data, about 30 s):
+  `python scripts/smoke_test.py` (see `scripts/requirements-smoke.txt`).
 
 references:
   doi:
@@ -51,6 +71,12 @@ authors:
     info:
       github: dlopezparra
       orcid: 0009-0003-5764-9046
+  # Independent port of the same benchmark (github.com/yangyaxi4444/task_genetic_perturbation_prediction),
+  # consolidated into this repo 2026-12-11: task description, raw Pearson metric, synthetic smoke test.
+  - name: Yaxi (April) Yang
+    roles: [ "author" ]
+    info:
+      github: yangyaxi4444
 
 config_mods: |
   .runners[.type == "nextflow"].config.labels := { lowmem : "memory = 20.Gb", midmem : "memory = 50.Gb", highmem : "memory = 100.Gb", lowcpu : "cpus = 5", midcpu : "cpus = 15", highcpu : "cpus = 30", lowtime : "time = 1.h", midtime : "time = 4.h", hightime : "time = 8.h", veryhightime : "time = 24.h" }

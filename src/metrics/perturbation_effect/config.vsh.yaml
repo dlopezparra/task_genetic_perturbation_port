@@ -1,14 +1,15 @@
 __merge__: ../../api/comp_metric.yaml
 name: perturbation_effect
 label: Perturbation effect
-summary: "L2 distance and Pearson delta between predicted and observed mean expression on the 1000 genes most expressed in control cells."
+summary: "L2 distance, Pearson delta and Pearson between predicted and observed mean expression on the 1000 genes most expressed in control cells."
 description: |
   The metrics of Ahlmann-Eltze et al. (2025) (notebooks `double_perturbation_analysis.Rmd`,
   `single_perturbation_analysis.Rmd`). The genes are restricted to the `n_top_genes` (1000)
   genes with the highest mean expression in control cells (ties: first). For each held-out
   perturbation (test and val split), with prediction p, observation o and control mean b:
-  L2 = sqrt(sum((p - o)^2)) and Pearson delta = cor(p - b, o - b). Each metric is the mean over
-  the held-out perturbations. Port convention: if the predicted change of a perturbation is
+  L2 = sqrt(sum((p - o)^2)), Pearson delta = cor(p - b, o - b) and Pearson = cor(p, o) (the
+  original's `r2`; inflated by the shared baseline expression profile, reported for reference).
+  Each metric is the mean over the held-out perturbations. Port convention: if the predicted change of a perturbation is
   constant (e.g. the no change baseline), its Pearson delta is undefined and is scored 0
   (the paper reports it as missing).
 info:
@@ -31,6 +32,20 @@ info:
         cor(prediction - control mean, observation - control mean) over the top 1000
         control-expressed genes, per held-out perturbation, averaged over the perturbations.
         A constant predicted change (undefined correlation) is scored 0.
+      references:
+        doi: 10.1038/s41592-025-02772-6
+      min: -1
+      max: 1
+      maximize: true
+    - name: pearson
+      label: Pearson
+      summary: "Pearson correlation of predicted and observed mean expression, averaged over held-out perturbations."
+      description: |
+        cor(prediction, observation) over the top 1000 control-expressed genes, per held-out
+        perturbation, averaged over the perturbations (the original's `r2`). Dominated by the
+        baseline expression profile shared by all perturbations (no change already scores close
+        to 1), so differences between methods are small; reported for reference, Pearson delta
+        is the headline correlation. An undefined correlation (constant prediction) is scored 0.
       references:
         doi: 10.1038/s41592-025-02772-6
       min: -1

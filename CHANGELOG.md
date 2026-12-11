@@ -1,4 +1,26 @@
-# task_template x.y.z
+# task_genetic_perturbation_prediction 0.1.0 (unreleased)
+
+Port of Ahlmann-Eltze, Huber & Anders (2025), Nature Methods (doi:10.1038/s41592-025-02772-6).
+Differences from the original benchmark: `DEVIATIONS.md`.
+
+## NEW FUNCTIONALITY
+
+* `data_loaders/gears_dataset`, `data_processors/process_dataset`: GEARS-processed Norman
+  (`norman_from_scfoundation`), Adamson and Replogle data with the original's GO filter and seeded
+  splits; genetic-interaction ground truth (locfdr) for double data; optional held-out cells.
+* Controls `ground_truth`, `no_change`, `random_change`; methods `additive`, `mean_baseline`,
+  `linear_model` (training / random / scGPT / GEARS-GO / Replogle embedding variants), `gears`,
+  `cpa`, `uce`, `geneformer`, `scgpt`.
+* Metrics `perturbation_effect` (`l2`, `pearson_delta`, `pearson`) and `genetic_interaction`.
+* Consolidation with Yaxi (April) Yang's independent port of the same benchmark
+  (github.com/yangyaxi4444/task_genetic_perturbation_prediction):
+  - `perturbation_effect`: added `pearson` (the original's `r2`, reference only).
+  - `scripts/smoke_test.py` + `scripts/create_test_resources/toy_dataset.py`: end-to-end check on
+    synthetic data without Docker, Viash or downloads (split vs the original code for both double
+    branches, file layouts, controls, CPU methods, both metrics).
+  - Task description in `_viash.yaml` (rendered into `README.md`); Yaxi Yang added as author.
+
+# task_template x.y.z (template history)
 
 ## BREAKING CHANGES
 
